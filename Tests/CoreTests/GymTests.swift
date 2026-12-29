@@ -440,12 +440,13 @@ final class GymTests: XCTestCase {
 
     func testTableDesNomsPlusRecente() {
         var l = GymLibrary(), f = RepDBFrench()
-        l.exercises = [Exercise(id: "hevy:T1", name: "Ancien", hevy: HevyOrigin(id: "T1")), Exercise(id: "repdb:x", name: "English", repdbID: "x"),
-                       Exercise(id: "hevy:T2", name: "Le mien", hevy: HevyOrigin(id: "T2"), edited: true)]
-        f.names = ["x": "Français"]; f.hevy = ["T1": "a", "T2": "b"]; f.hevyNames = ["T1": "Nouveau", "T2": "Nouveau"]
+        l.exercises = [Exercise(id: "hevy:T1", name: "Old", hevy: HevyOrigin(id: "T1", title: "Old")), Exercise(id: "repdb:x", name: "English", repdbID: "x"),
+                       Exercise(id: "hevy:T2", name: "Le mien", hevy: HevyOrigin(id: "T2", title: "Le Mien"), edited: true),
+                       Exercise(id: "hevy:T3", name: "Titre français de Hevy", hevy: HevyOrigin(id: "T3", title: "English"))]
+        f.names = ["x": "Français"]; f.hevy = ["T1": "a", "T2": "b"]; f.hevyNames = ["T1": "Nouveau", "T2": "Nouveau", "T3": "Nouveau"]
         l.apply(f)
-        XCTAssertEqual(l.exercises.map(\.name), ["Nouveau", "Français", "Le mien"])
-        XCTAssertEqual(l.exercises.map(\.repdbID), ["a", "x", "b"])
+        XCTAssertEqual(l.exercises.map(\.name), ["Nouveau", "Français", "Le mien", "Titre français de Hevy"])
+        XCTAssertEqual(l.exercises.map(\.repdbID), ["a", "x", "b", nil])
     }
 
     func testFichesRepDB() throws {

@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Les trois écrans, la barre du bas et le bouton + qui ouvre « Ajouter ».
+/// Les quatre écrans, la barre du bas et le bouton + qui ouvre « Ajouter ».
 struct RootView: View {
     enum Tab: CaseIterable {
-        case today, week, settings
+        case today, gym, week, settings
         var label: String {
             switch self {
             case .today: return "Aujourd'hui"
+            case .gym: return "Séances"
             case .week: return "7 jours"
             case .settings: return "Réglages"
             }
@@ -14,6 +15,7 @@ struct RootView: View {
         var symbol: String {
             switch self {
             case .today: return "calendar"
+            case .gym: return "dumbbell.fill"
             case .week: return "chart.bar.fill"
             case .settings: return "gearshape"
             }
@@ -26,6 +28,8 @@ struct RootView: View {
     @StateObject private var draft = FoodDraft()
     @State private var tab = Tab.today
     @State private var settingsPath: [SettingsPage] = []
+    @State private var gymPath: [GymPage] = []
+    @State private var gymSection = GymSection.routines
     @State private var adding = false
     @State private var typing = false
     /// Pas des jours passés lus au moins une fois : ils servent à l'accueil et à « 7 jours ».
@@ -36,13 +40,14 @@ struct RootView: View {
             Group {
                 switch tab {
                 case .today: HomeView(pastRead: pastRead)
+                case .gym: SeancesView(path: $gymPath, section: $gymSection) { tab = .settings }
                 case .week: AveragesView(pastRead: pastRead)
                 case .settings: SettingsView(path: $settingsPath)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Cachée pendant la saisie et dans les pages des Réglages, pour leur laisser la place
-            if !typing && settingsPath.isEmpty { bar }
+            // Cachée pendant la saisie et dans les pages des Réglages et des Séances, pour leur laisser la place
+            if !typing && !inPage { bar }
         }
         .background(Theme.background.ignoresSafeArea())
         .sheet(isPresented: $adding, onDismiss: { draft.clearLabel() }) { AddFoodView(draft: draft) }
@@ -54,15 +59,17 @@ struct RootView: View {
         }
     }
 
+    private var inPage: Bool { tab == .settings && !settingsPath.isEmpty || tab == .gym && !gymPath.isEmpty }
+
     private var bar: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 2) {
+        HStack(spacing: 8) {
+            HStack(spacing: 0) {
                 ForEach(Tab.allCases, id: \.self) { t in
                     let on = t == tab
                     Button { tab = t } label: {
                         VStack(spacing: 3) {
                             Image(systemName: t.symbol).font(.system(size: 19, weight: .semibold)).frame(height: 23)
-                            Text(t.label).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(t.label).font(.system(size: 12.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 2)
                         }
                         .foregroundStyle(on ? Theme.ink : Theme.secondary)
                         .frame(maxWidth: .infinity, minHeight: 56)
@@ -84,7 +91,7 @@ struct RootView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Ajouter un aliment")
         }
-        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
     }
 }
 

@@ -57,6 +57,14 @@ extension GymLibrary {
         return Int((seconds / 60).rounded())
     }
 
+    /// Exercice ajouté à une routine : comme dans une autre routine, sinon comme la dernière fois, sinon trois séries à remplir.
+    func newEntry(_ exerciseID: String) -> ExerciseEntry {
+        let known = routines.flatMap(\.entries).last { $0.exerciseID == exerciseID }, last = times(of: exerciseID).first?.entry
+        let sets = known?.sets ?? last?.workingSets ?? []
+        return ExerciseEntry(exerciseID: exerciseID, note: known?.note ?? "", restSeconds: known?.restSeconds ?? last?.restSeconds,
+                             sets: sets.isEmpty ? (0..<3).map { _ in LoggedSet() } : sets.map(\.copy))
+    }
+
     /// Séries par muscle principal, sans l'échauffement, de la plus travaillée à la moins travaillée.
     func setsByMuscle(in interval: DateInterval) -> [(muscle: String, sets: Int)] {
         let muscles = Dictionary(exercises.map { ($0.id, $0.muscle) }, uniquingKeysWith: { a, _ in a })

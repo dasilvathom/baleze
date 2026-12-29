@@ -104,7 +104,7 @@ struct RepDBFrench: Codable, Equatable {
     var steps: [String: [String]] = [:]
     /// Fiche RepDB de chaque exercice Hevy, vérifiée une par une.
     var hevy: [String: String] = [:]
-    /// Noms français d'exercices Hevy, par identifiant Hevy.
+    /// Noms français d'exercices Hevy sans fiche RepDB, par identifiant Hevy.
     var hevyNames: [String: String] = [:]
 
     init() {}
@@ -118,7 +118,7 @@ struct RepDBFrench: Codable, Equatable {
         hevyNames = c.read(.hevyNames) ?? [:]
     }
 
-    var matches: HevyMatches { HevyMatches(names: hevyNames, repdb: hevy) }
+    var matches: HevyMatches { HevyMatches(names: hevy.compactMapValues { names[$0] }.merging(hevyNames) { _, own in own }, repdb: hevy) }
 }
 
 extension Exercise {

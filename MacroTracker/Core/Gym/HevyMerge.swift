@@ -28,8 +28,12 @@ extension GymLibrary {
         for i in exercises.indices {
             if let h = exercises[i].hevy?.id, exercises[i].repdbID == nil { exercises[i].repdbID = french.hevy[h] }
             guard !exercises[i].edited, !exercises[i].isCustom else { continue }
-            let name = exercises[i].hevy.map { french.hevyNames[$0.id] } ?? exercises[i].repdbID.flatMap { french.names[$0] }
-            if let name { exercises[i].name = name }
+            if let h = exercises[i].hevy {
+                // Seulement s'il porte encore son titre anglais
+                if exercises[i].name == GymTitle.exercise(h.title), let name = french.matches.names[h.id] { exercises[i].name = name }
+            } else if let name = exercises[i].repdbID.flatMap({ french.names[$0] }) {
+                exercises[i].name = name
+            }
         }
     }
 
@@ -71,7 +75,9 @@ extension GymLibrary {
             let t = byID[id], custom = t?.is_custom ?? false
             let title = titles[id].flatMap { $0.isEmpty ? nil : $0 } ?? t?.title ?? "Exercice"
             let origin = HevyOrigin(id: id, title: t?.title ?? title)
-            var e = Exercise(id: "hevy:\(id)", name: matches.names[id] ?? (custom ? title : GymTitle.exercise(title)), hevy: origin,
+            // Le titre français de Hevy est gardé. Un exercice jamais fait n'a que son titre anglais
+            let french = title == t?.title && !custom ? matches.names[id] : nil
+            var e = Exercise(id: "hevy:\(id)", name: french ?? (custom ? title : GymTitle.exercise(title)), hevy: origin,
                              repdbID: matches.repdb[id], isCustom: custom)
             if let t {
                 e.muscle = Muscle(rawValue: t.primary_muscle_group ?? "") ?? .other

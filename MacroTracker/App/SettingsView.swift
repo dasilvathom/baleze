@@ -8,6 +8,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
     @EnvironmentObject private var hevy: HevyService
+    @EnvironmentObject private var gym: GymStore
     @State private var confirmClear = false
     @State private var form: BodyFormKind?
     @State private var hevyKey = ""
@@ -30,6 +31,8 @@ struct SettingsView: View {
                     journal
                     Text("App iPhone, version \(AppInfo.version) · \(AppInfo.build)")
                         .font(.footnote).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity)
+                    Link("Exercise data by RepDB (repdb.co)", destination: URL(string: "https://repdb.co")!)
+                        .font(.footnote.weight(.semibold)).underline().frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
             }
@@ -126,6 +129,11 @@ struct SettingsView: View {
             }
             .frame(minHeight: 48)
             if hevy.connected {
+                if let date = gym.library.imported {
+                    let count = gym.library.workouts.count
+                    line("Reprise Hevy", "\(count) séance\(count > 1 ? "s" : ""), le \(GymDate.text(date, "dMMMMyyyy"))")
+                    HevyImportButton(title: "Refaire la reprise", style: .wideSoft)
+                }
                 deleteButton("Retirer ma clé Hevy") { Task { await store.disconnect(hevy, steps) } }
             } else {
                 Note("La clé API se crée sur hevy.com, dans Settings puis Developer, avec un compte Hevy Pro. Elle reste dans le trousseau de cet iPhone et n'est envoyée qu'à Hevy.")
