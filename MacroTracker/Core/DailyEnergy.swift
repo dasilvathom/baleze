@@ -8,12 +8,26 @@ enum Sex: String, Codable, CaseIterable, Identifiable {
 
 /// Période en cours. Elle dit seulement si un déficit ou un surplus est une bonne nouvelle.
 enum Phase: String, Codable, CaseIterable, Identifiable {
-    case cut, bulk
+    case cut, maintain, bulk
     var id: String { rawValue }
-    var label: String { self == .cut ? "Sèche" : "Prise de masse" }
+    var label: String {
+        switch self {
+        case .cut: return "Sèche"
+        case .maintain: return "Équilibre"
+        case .bulk: return "Prise de masse"
+        }
+    }
+    /// En équilibre, écart avec la dépense qui reste une bonne nouvelle, dans les deux sens.
+    static let balanced = 100.0
 
     /// `gap` : calories mangées moins dépensées.
-    func isGood(_ gap: Double) -> Bool { self == .cut ? gap <= 0 : gap >= 0 }
+    func isGood(_ gap: Double) -> Bool {
+        switch self {
+        case .cut: return gap <= 0
+        case .maintain: return abs(gap) <= Self.balanced
+        case .bulk: return gap >= 0
+        }
+    }
 }
 
 /// Activité moyenne par jour sur les `days` derniers jours, sans aujourd'hui qui n'est pas fini.

@@ -101,7 +101,7 @@ Le « Bilan du jour » montre la dépense d'aujourd'hui : métabolisme de base �
 
 Le déficit ou le surplus du jour = calories des aliments notés - dépense d'aujourd'hui. « 7 jours » fait le même calcul pour chaque jour passé (métabolisme de base × 1,4 + pas et séances de ce jour), sauf les jours sans aliment noté ou sans pas connus.
 
-Dans Réglages, « Période en cours » choisit les couleurs du déficit et du surplus : déficit en vert en sèche, surplus en vert en prise de masse. Ce choix ne change ni les objectifs ni les types de jour.
+Dans Réglages, « Période en cours » choisit les couleurs du déficit et du surplus : déficit en vert en sèche, surplus en vert en prise de masse, écart de 100 kcal au plus en vert en équilibre. Ce choix ne change ni les objectifs ni les types de jour.
 
 ## Objectifs
 

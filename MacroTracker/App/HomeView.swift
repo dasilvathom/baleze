@@ -67,7 +67,7 @@ struct HomeView: View {
         if let d = journal.autoDay {
             let walk = d.walk.rounded(), sport = d.sport.rounded(), spent = d.spent.rounded(), share = Int(((AutoGoal.share(d.body.phase) - 1) * 100).rounded())
             let least = d.targets.kcal > (d.spent * AutoGoal.share(d.body.phase) / 5).rounded() * 5
-            detail("Dépense prévue \(spent.whole) kcal, \(d.body.phase.label.lowercased()) " + (least ? "au minimum" : "\(share < 0 ? "−" : "+")\(abs(share))\u{00A0}%"),
+            detail("Dépense prévue \(spent.whole) kcal, \(d.body.phase.label.lowercased())" + (least ? " au minimum" : share == 0 ? "" : " \(share < 0 ? "−" : "+")\(abs(share))\u{00A0}%"),
                    "Base \((spent - walk - sport).whole), pas \(walk.whole)" + (sport > 0 ? ", séance\(d.isPlanned ? " prévue" : "") \(sport.whole)" : ""))
         } else if !hasAll {
             VStack(alignment: .leading, spacing: 4) {

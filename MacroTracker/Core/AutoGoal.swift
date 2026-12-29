@@ -4,9 +4,27 @@ import Foundation
 enum AutoGoal {
     // Tous les réglages de la règle sont ici.
     /// Part de la dépense à manger : léger déficit en sèche, petit surplus en prise de masse pour limiter le gras.
-    static func share(_ p: Phase) -> Double { p == .cut ? 0.85 : 1.08 }
-    static func protein(_ p: Phase) -> Double { p == .cut ? 2.1 : 1.8 }
-    static func fat(_ p: Phase) -> Double { p == .cut ? 0.85 : 1 }
+    static func share(_ p: Phase) -> Double {
+        switch p {
+        case .cut: return 0.85
+        case .maintain: return 1
+        case .bulk: return 1.08
+        }
+    }
+    /// Grammes par kg.
+    static func protein(_ p: Phase) -> Double {
+        switch p {
+        case .cut: return 2.1
+        case .maintain: return 2
+        case .bulk: return 1.8
+        }
+    }
+    static func fat(_ p: Phase) -> Double {
+        switch p {
+        case .cut: return 0.85
+        case .maintain, .bulk: return 1
+        }
+    }
     /// Lipides par kg en dessous desquels on ne descend pas pour laisser de la place aux glucides.
     static let leastFat = 0.6
     static let fiber = 35.0
@@ -51,6 +69,14 @@ struct AutoBody: Codable, Equatable {
         guard let kg = s.weightKg, let cm = s.heightCm,
               let basal = DailyEnergy.basal(weightKg: kg, heightCm: cm, birthYear: s.birthYear, sex: s.sex, today: today) else { return nil }
         self.kg = kg; self.cm = cm; self.basal = basal; phase = s.phase
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kg = try c.decode(Double.self, forKey: .kg)
+        cm = try c.decode(Double.self, forKey: .cm)
+        basal = try c.decode(Double.self, forKey: .basal)
+        phase = c.read(.phase) ?? .cut
     }
 }
 

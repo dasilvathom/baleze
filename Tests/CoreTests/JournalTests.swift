@@ -300,6 +300,13 @@ final class JournalTests: XCTestCase {
         XCTAssertFalse(Phase.cut.isGood(300))
         XCTAssertTrue(Phase.bulk.isGood(300))
         XCTAssertFalse(Phase.bulk.isGood(-300))
+        XCTAssertEqual([-101, -100, 0, 100, 101].map { Phase.maintain.isGood($0) }, [false, true, true, true, false])
+        XCTAssertEqual(Phase.allCases.map(\.label), ["Sèche", "Équilibre", "Prise de masse"])
+        // Une période inconnue ne fait pas perdre les autres réglages
+        let odd = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"phase":"autre","weightKg":78}"#.utf8))
+        XCTAssertEqual(odd.phase, .cut); XCTAssertEqual(odd.weightKg, 78)
+        // Un ancien journal est réécrit sans rien de nouveau
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(odd), as: UTF8.self).contains("phaseSince"))
         // Les objectifs et le type de jour ne bougent pas
         var j = Journal(today: "2026-12-22")
         let before = (j.targets, j.day)

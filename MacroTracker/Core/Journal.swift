@@ -18,6 +18,8 @@ struct AppSettings: Codable, Equatable {
     var sex: Sex?
     var birthYear: Int?
     var phase = Phase.cut
+    /// Jour du dernier changement de période. nil : jamais changée, ou avant cette version.
+    var phaseSince: String?
     /// Objectifs liés deux par deux : jour de repos et jour de séance.
     var pairs: [DayPair] = []
 
@@ -38,7 +40,9 @@ struct AppSettings: Codable, Equatable {
         heightIsManual = try c.decodeIfPresent(Bool.self, forKey: .heightIsManual) ?? false
         sex = try c.decodeIfPresent(Sex.self, forKey: .sex)
         birthYear = try c.decodeIfPresent(Int.self, forKey: .birthYear)
-        phase = try c.decodeIfPresent(Phase.self, forKey: .phase) ?? .cut
+        // Une période inconnue ne fait pas perdre le reste
+        phase = c.read(.phase) ?? .cut
+        phaseSince = c.read(.phaseSince)
         pairs = (c.readList(.pairs) as [DayPair]).filter { $0.rest != $0.gym }
     }
 
@@ -282,7 +286,11 @@ struct Journal: Codable, Equatable {
         settings.heightIsManual = health.heightCm != nil && health.heightCm != heightCm
     }
 
-    mutating func setPhase(_ phase: Phase) { settings.phase = phase }
+    mutating func setPhase(_ phase: Phase) {
+        guard phase != settings.phase else { return }
+        settings.phase = phase
+        settings.phaseSince = date
+    }
 
     mutating func setProfile(sex: Sex?, birthYear: Int?) {
         settings.sex = sex

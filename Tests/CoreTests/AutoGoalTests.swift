@@ -164,4 +164,19 @@ final class AutoGoalTests: XCTestCase {
         let b = try JSONDecoder().decode(Backup.self, from: JSONEncoder().encode(Backup(date: Date(timeIntervalSince1970: 0), journal: j, library: GymLibrary())))
         XCTAssertEqual(b.journal.auto, j.auto)
     }
+
+    func testAutoEnEquilibre() throws {
+        let b = body(.maintain), rest = AutoDay(b, walk: 200, sport: 0), gym = AutoDay(b, walk: 200, sport: 300)
+        XCTAssertEqual(rest.targets.kcal, rest.spent, accuracy: 2.5)
+        XCTAssertEqual(gym.targets.kcal, gym.spent, accuracy: 2.5)
+        XCTAssertEqual(gym.targets.prot, 156)
+        XCTAssertEqual(gym.targets.lip, 78)
+        // Une période inconnue ne fait pas perdre le jour
+        let text = String(decoding: try JSONEncoder().encode(rest), as: UTF8.self).replacingOccurrences(of: "maintain", with: "autre")
+        let read = try JSONDecoder().decode(AutoDay.self, from: Data(text.utf8))
+        XCTAssertEqual(read.body.phase, .cut)
+        XCTAssertEqual(read.targets, rest.targets)
+        // Changer de période change le jour, pas les jours passés
+        XCTAssertTrue(rest.replaces(AutoDay(body(.cut), walk: 200, sport: 0)))
+    }
 }

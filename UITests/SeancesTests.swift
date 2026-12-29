@@ -694,6 +694,29 @@ final class SeancesTests: XCTestCase {
         return Int((v.components(separatedBy: " sur ").last ?? "").filter(\.isNumber)) ?? 0
     }
 
+    func testEquilibre() {
+        takeOver(["-analyse-essai"])
+        app.buttons["Aujourd'hui"].tap()
+        choose("Auto")
+        wait(text("sèche −15"))
+        app.buttons["Réglages"].tap()
+        wait(app.buttons["Équilibre"])
+        app.buttons["Équilibre"].tap()
+        XCTAssertTrue(app.buttons["Équilibre"].isSelected)
+        sleep(1)
+        capture("50-reglages-equilibre")
+        app.buttons["Aujourd'hui"].tap()
+        wait(text(" kcal, équilibre"))
+        XCTAssertFalse(text("+0").exists)
+        capture("51-accueil-equilibre")
+        relaunch(["-analyse-essai"])
+        wait(text(" kcal, équilibre"))
+        app.buttons["Séances"].tap()
+        app.buttons["Analyse"].tap()
+        wait(text("Trop tôt pour conclure"))
+        capture("52-analyse-equilibre")
+    }
+
     func testObjectifAuto() {
         takeOver(["-analyse-essai"])
         app.buttons["Aujourd'hui"].tap()
@@ -1088,7 +1111,7 @@ final class SeancesTests: XCTestCase {
         refuseNotifications()
         wait(app.buttons["Passer le repos"])
         lock()
-        if board.buttons["Autoriser"].exists { board.buttons["Autoriser"].tap(); sleep(1) }
+        if board.buttons["Toujours autoriser"].exists { board.buttons["Toujours autoriser"].tap(); sleep(1) }
         wait(board.buttons["Passer le repos"])
         capture("20-verrouille-repos")
         board.buttons["15 secondes en plus"].tap(); sleep(2)
@@ -1108,16 +1131,52 @@ final class SeancesTests: XCTestCase {
         wait(app.buttons["Décocher la série 2"])
         XCTAssertTrue(app.buttons["Passer le repos"].exists)
         app.buttons["Passer le repos"].tap()
-        // App fermée par iOS : le bouton la réveille, relit la séance et l'enregistre
+        // Repos fini tout seul, app endormie
+        app.buttons["Cocher la série 3"].tap()
+        wait(app.buttons["Passer le repos"])
+        lock()
+        // Appuis rapprochés
+        for _ in 0..<5 { board.buttons["15 secondes en moins"].tap() }
+        sleep(1)
+        capture("22-verrouille-cinq-appuis")
+        XCTAssertTrue(board.buttons["Série faite"].waitForExistence(timeout: 75))
+        capture("23-verrouille-repos-fini")
+        app.activate()
+    }
+
+    /// iOS a fermé l'app : le bouton la réveille, relit la séance et l'enregistre. Sans « -essai », qu'iOS ne redonne pas à l'app.
+    func testBoutonAppFermee() {
+        app.terminate()
+        app.launchArguments = Array(base.dropFirst())
+        app.launch()
+        app.buttons["Séances"].tap()
+        if app.buttons["Séance libre"].waitForExistence(timeout: 3) { app.buttons["Séance libre"].tap() }
+        wait(app.buttons["Ajouter un exercice"])
+        app.buttons["Ajouter un exercice"].tap()
+        let search = app.textFields["Chercher un exercice"]
+        wait(search); search.tap(); search.typeText("pompes")
+        wait(button("Pompes")); button("Pompes").tap()
+        wait(app.textFields["Reps, série 1"])
+        for n in 1...2 { app.textFields["Reps, série \(n)"].tap(); app.textFields["Reps, série \(n)"].typeText("12") }
+        app.buttons["OK"].firstMatch.tap()
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         lock()
         wait(board.buttons["Série faite"])
         app.terminate()
         sleep(1)
-        if board.buttons["Série faite"].waitForExistence(timeout: 5) {
-            board.buttons["Série faite"].tap()
-            wait(board.buttons["Passer le repos"])
-            capture("23-verrouille-app-fermee")
-        } else { XCTFail("la carte a disparu avec l'app") }
+        wait(board.buttons["Série faite"])
+        board.buttons["Série faite"].tap()
+        sleep(3)
+        capture("24-verrouille-app-fermee")
+        XCTAssertTrue(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1 série sur'")).firstMatch.exists)
+        // Tuée encore une fois : la série était bien enregistrée
+        app.terminate()
+        app.launch()
+        wait(app.buttons["Décocher la série 1"])
+        reveal(app.buttons["Abandonner la séance"])
+        app.buttons["Abandonner la séance"].tap()
+        wait(app.buttons["Abandonner"])
+        app.buttons["Abandonner"].tap()
     }
 
     func testEcranVerrouille() {

@@ -11,6 +11,7 @@ struct SettingsView: View {
     @EnvironmentObject private var claude: ClaudeStore
     @EnvironmentObject private var advice: AdviceStore
     @EnvironmentObject private var health: HealthExport
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmClear = false
     @State private var form: BodyFormKind?
 
@@ -59,26 +60,33 @@ struct SettingsView: View {
     private var phase: some View {
         Card {
             CardTitle("Période en cours")
-            HStack(spacing: 8) {
-                phaseButton(.cut, "Un déficit s'affiche en vert")
-                phaseButton(.bulk, "Un surplus s'affiche en vert")
-            }
+            // L'un sous l'autre quand le texte est très grand
+            let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            layout { ForEach(Phase.allCases, content: phaseButton) }
         }
     }
 
-    private func phaseButton(_ p: Phase, _ detail: String) -> some View {
+    private func hint(_ p: Phase) -> String {
+        switch p {
+        case .cut: return "Un déficit s'affiche en vert"
+        case .maintain: return "Un écart de 100 kcal au plus s'affiche en vert"
+        case .bulk: return "Un surplus s'affiche en vert"
+        }
+    }
+
+    private func phaseButton(_ p: Phase) -> some View {
         let on = settings.phase == p
         return Button { store.update { $0.setPhase(p) } } label: {
-            Text(p.label).font(.headline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(p.label).font(.headline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
                 .foregroundStyle(on ? .white : Theme.ink)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 52)
+                .padding(.horizontal, 6).padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: 52, maxHeight: .infinity)
                 .background(on ? Theme.hero : Theme.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(p.label)
-        .accessibilityHint(detail)
+        .accessibilityHint(hint(p))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

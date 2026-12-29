@@ -41,6 +41,42 @@ final class AnalysisTests: XCTestCase {
         FollowUp(jours: Dictionary(uniqueKeysWithValues: DateKey.before(today, count: days).map { ($0, DayTotal(mange: Macros(kcal: kcal))) }))
     }
 
+    func testEquilibre() {
+        let walk = Dictionary(uniqueKeysWithValues: DateKey.before(today, count: 30).map { ($0, 0) })
+        func steady(_ kcal: Double = 2205, since n: Int = 20) -> Journal {
+            var j = journal(Array(repeating: nil, count: n - 4) + [kcal, kcal, kcal, kcal], phase: .maintain)
+            j.setSteps(enabled: true)
+            return j
+        }
+        func all(_ a: Analysis) -> String { (a.now + a.short + a.medium).map { $0.title + $0.text }.joined(separator: "\n") }
+        // Stable : 0,2 kg par semaine au plus à 80 kg
+        var a = run(steady(), weights(0.15), walk: walk)
+        XCTAssertEqual(point(a.now, "Poids")?.state, .good)
+        XCTAssertEqual(a.medium.first?.title, "Passe en Prise de masse")
+        XCTAssertTrue(a.medium[0].text.contains("vise environ 2\u{202F}650 kcal"), a.medium[0].text)
+        XCTAssertFalse(all(a).lowercased().contains("sèche"))
+        a = run(steady(since: 10), weights(-0.15), walk: walk)
+        XCTAssertEqual(a.medium.first?.text, "Encore 4 jours pour confirmer que ton poids est stable.")
+        // Première semaine, ou calories remontées : pas de conclusion
+        XCTAssertEqual(point(run(steady(since: 5), weights(0.5)).now, "Poids")?.state, .info)
+        a = run(steady(), weights(0.5), followUp: noted(1800))
+        XCTAssertEqual(a.medium.first?.title, "Garde tes calories encore une semaine")
+        // Monte ou baisse
+        a = run(steady(), weights(0.5))
+        XCTAssertEqual(point(a.now, "Poids")?.state, .watch)
+        XCTAssertEqual(a.medium.first?.title, "Baisse ton objectif d'environ 150 kcal")
+        XCTAssertEqual(run(steady(), weights(-0.3)).medium.first?.title, "Monte ton objectif d'environ 150 kcal", "0,3 kg par semaine")
+        XCTAssertEqual(run(steady(), weights(-0.21)).medium.first?.title, "Monte ton objectif d'environ 150 kcal", "231 kcal, ramenés à 150")
+        // Jamais sous le métabolisme de base
+        var low = steady()
+        low.setBody(weightKg: 150, heightCm: 180)
+        XCTAssertEqual(run(low, weights(0.5)).medium.first?.title, "Marche un peu plus chaque jour")
+        // Écart avec l'objectif, dans les deux sens
+        XCTAssertNotNil(point(run(steady(2320)).short, "Reviens vers"))
+        XCTAssertNotNil(point(run(steady(2090)).short, "Mange jusqu'à ton objectif"))
+        XCTAssertNil(point(run(steady(2300)).short, "Reviens vers"))
+    }
+
     func testFinDeSeche() {
         let walk = Dictionary(uniqueKeysWithValues: DateKey.before(today, count: 30).map { ($0, 0) })
         var j = journal([2100, 2400, 2550, 2550, 2300, 2400])
@@ -51,6 +87,7 @@ final class AnalysisTests: XCTestCase {
             XCTAssertEqual(point(a.now, "Poids")?.state, .info)
             XCTAssertEqual(point(a.now, "Calories")?.state, .good, "encore sous la dépense de 2 450")
             XCTAssertEqual(a.medium.first?.title, "Garde tes calories encore 2 à 3 semaines")
+            XCTAssertTrue(point(a.medium, "Prépare la prise de masse")!.text.hasPrefix("D'abord 1 à 2 semaines en Équilibre, autour de 2\u{202F}450 kcal."), a.medium[1].text)
             XCTAssertTrue(point(a.medium, "Prépare la prise de masse")!.text.contains("vise environ 2\u{202F}650"), a.medium[1].text)
             for p in a.now + a.short + a.medium { XCTAssertFalse(p.title.hasPrefix("Baisse") || p.title.hasPrefix("Reviens vers") || p.title.hasPrefix("Reprends"), p.title) }
         }
@@ -153,7 +190,7 @@ final class AnalysisTests: XCTestCase {
         XCTAssertEqual(run(j, weights(0)).medium.first?.title, "Marche un peu plus chaque jour")
         // Poids déjà bas pour la taille
         var thin = journal([2200, 2200, 2200]); thin.setBody(weightKg: 60, heightCm: 180)
-        XCTAssertEqual(run(thin, weights(0, from: 60)).medium.first?.title, "Passe au maintien")
+        XCTAssertEqual(run(thin, weights(0, from: 60)).medium.first?.title, "Passe en Équilibre")
     }
 
     func testSeances() {

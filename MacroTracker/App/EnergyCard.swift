@@ -88,7 +88,7 @@ struct BalanceCard: View {
                         .frame(width: g.size.width * eaten / top)
                     // Ce qui manque pour égaler la dépense
                     if eaten > 0, spent > eaten {
-                        let good = settings.phase.isGood(-1)
+                        let good = settings.phase.isGood(Double(DailyEnergy.balance(eaten: eaten, spent: spent)))
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
                             .fill(good ? Theme.goodBackground : Theme.badBackground)
                             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
