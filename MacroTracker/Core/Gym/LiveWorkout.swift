@@ -358,6 +358,8 @@ struct GymSettings: Codable, Equatable {
     var countsWarmup = false
     /// « Avant » : seulement les séances de la même routine.
     var sameRoutine = false
+    /// Propose la charge suivante en fin de séance.
+    var suggestsWeight = true
 
     init() {}
 
@@ -368,6 +370,7 @@ struct GymSettings: Codable, Equatable {
         restSeconds = c.read(.restSeconds) ?? 90
         countsWarmup = c.read(.countsWarmup) ?? false
         sameRoutine = c.read(.sameRoutine) ?? false
+        suggestsWeight = c.read(.suggestsWeight) ?? true
     }
 }
 

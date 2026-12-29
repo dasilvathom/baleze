@@ -66,19 +66,7 @@ extension GymLibrary {
     }
 
     /// Séries par muscle principal, de la plus travaillée à la moins travaillée.
-    func setsByMuscle(in interval: DateInterval) -> [(muscle: String, sets: Int)] {
-        let muscles = Dictionary(exercises.map { ($0.id, $0.muscle) }, uniquingKeysWith: { a, _ in a })
-        var count: [String: Int] = [:]
-        for w in workouts where w.start >= interval.start && w.start < interval.end {
-            for e in w.entries {
-                let m = muscles[e.exerciseID] ?? .other
-                if m != .cardio && m != .other { count[m.label, default: 0] += (settings.countsWarmup ? e.sets : e.workingSets).count }
-            }
-        }
-        let order = Muscle.allCases.map(\.label)
-        return count.filter { $0.value > 0 }.map { ($0.key, $0.value) }
-            .sorted { ($1.1, order.firstIndex(of: $0.0) ?? 0) < ($0.1, order.firstIndex(of: $1.0) ?? 0) }
-    }
+    func setsByMuscle(in interval: DateInterval) -> [(muscle: String, sets: Int)] { bucket(interval).byName }
 
     /// De la plus récente à la plus ancienne.
     func times(of exerciseID: String) -> [ExerciseTime] {
