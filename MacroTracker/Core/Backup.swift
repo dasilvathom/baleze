@@ -24,6 +24,15 @@ struct Backup: Codable {
         }
     }
 
+    /// Le même contenu sans mise en page, pour les envois.
+    var compact: Data {
+        get throws {
+            let e = JSONEncoder()
+            e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            return try e.encode(self)
+        }
+    }
+
     /// Lit une sauvegarde en entier, ou la refuse. La lecture de l'app ignore ce qu'elle ne comprend pas :
     /// ici, le moindre élément qui serait perdu fait refuser le fichier.
     static func read(_ data: Data) throws -> Backup {
