@@ -286,22 +286,11 @@ struct AveragesView: View {
     // MARK: Calculs
 
     private func expense(_ key: String) -> DayExpense? {
-        let s = journal.settings
-        return DayExpense(
-            walkSteps: s.stepsEnabled ? steps.pastWalk[key] : nil,
-            sessions: hevy.past(before: journal.date)?.filter { DateKey.from($0.start) == key },
-            weightKg: s.weightKg,
-            heightCm: s.heightCm
-        )
+        journal.expense(on: key, walk: steps.pastWalk, sessions: hevy.past(before: journal.date))
     }
 
-    /// Dépense totale du jour, base comprise. nil si une mesure ou les pas de ce jour manquent : elle serait trop basse.
     private func spent(_ key: String) -> Double? {
-        let s = journal.settings
-        guard let e = expense(key), e.walk != nil,
-              let basal = DailyEnergy.basal(weightKg: s.weightKg, heightCm: s.heightCm, birthYear: s.birthYear, sex: s.sex, today: journal.date)
-        else { return nil }
-        return DailyEnergy.day(basal: basal, e)
+        journal.spent(on: key, walk: steps.pastWalk, sessions: hevy.past(before: journal.date))
     }
 
     /// nil sans aliment noté : le jour ne compte pas pour 0 calorie.

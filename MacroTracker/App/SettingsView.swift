@@ -10,6 +10,7 @@ struct SettingsView: View {
     @EnvironmentObject private var hevy: HevyService
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var claude: ClaudeStore
+    @EnvironmentObject private var advice: AdviceStore
     @EnvironmentObject private var health: HealthExport
     @State private var confirmClear = false
     @State private var form: BodyFormKind?
@@ -163,7 +164,13 @@ struct SettingsView: View {
     private var data: some View {
         Card(spacing: 6) {
             page("Lien Claude", claude.summary) { path = [.claude] }
-            if claude.linked { page("Sauvegarde", claude.backupSummary) { path = [.backup] } }
+            if claude.linked {
+                page("Sauvegarde", claude.backupSummary) { path = [.backup] }
+                if ClaudeAdvice.isOn {
+                    Toggle(isOn: Binding(get: { advice.notifies }, set: advice.setNotifies)) { line("Notification des avis de Claude") }
+                        .tint(Theme.switchOn).frame(minHeight: 48)
+                }
+            }
             if HealthExport.isAvailable {
                 Toggle(isOn: Binding(get: { health.isOn }, set: { on in Task { await health.turn(on, gym, weightKg: settings.weightKg) } })) { line("Séances dans Santé") }
                     .tint(Theme.switchOn).frame(minHeight: 48)

@@ -17,9 +17,9 @@ enum BackupFiles {
     }
 
     /// Remplace tout, ou rien. L'état d'avant est écrit d'abord.
-    static func restore(_ b: Backup, _ store: Store, _ gym: GymStore) throws {
+    static func restore(_ b: Backup, _ store: Store, _ gym: GymStore, _ follow: FollowUpStore) throws {
         guard gym.isOpen, gym.importing == nil else { throw FormatError("Tes séances ne sont pas disponibles. Relance Balèze, puis réessaie.") }
-        let before = Backup(date: Date(), journal: store.journal, library: gym.library)
+        let before = Backup(date: Date(), journal: store.journal, library: gym.library, followUp: follow.followUp)
         try before.data.write(to: previous, options: .atomic)
         // Le journal d'abord : il suit ensuite les séances restaurées
         guard store.replace(b.journal) else { throw FormatError("La sauvegarde n'a pas pu être enregistrée. Rien n'a été changé.") }
@@ -27,6 +27,7 @@ enum BackupFiles {
             _ = store.replace(before.journal)
             throw FormatError("La sauvegarde n'a pas pu être enregistrée. Rien n'a été changé.")
         }
+        if let f = b.suivi { follow.replace(f) }
     }
 }
 
@@ -35,6 +36,7 @@ struct BackupView: View {
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var live: LiveStore
     @EnvironmentObject private var claude: ClaudeStore
+    @EnvironmentObject private var follow: FollowUpStore
     @State private var versions: [RepoClient.Version]?
     @State private var loading = false
     @State private var fromGitHub = false
@@ -119,7 +121,7 @@ struct BackupView: View {
 
     private func restore(_ b: Backup) {
         do {
-            try BackupFiles.restore(b, store, gym)
+            try BackupFiles.restore(b, store, gym, follow)
             message = ("Sauvegarde restaurée.", true)
             versions = nil
             if fromGitHub { Task { await claude.replaceBackup() } } else { claude.forgetReplace() }

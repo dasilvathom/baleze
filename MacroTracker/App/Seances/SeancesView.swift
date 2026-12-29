@@ -13,7 +13,7 @@ enum GymPage: Hashable {
     case month
 }
 
-enum GymSection: String, CaseIterable { case routines = "Routines", history = "Historique", exercises = "Exercices", records = "Records" }
+enum GymSection: String, CaseIterable { case routines = "Routines", history = "Historique", exercises = "Exercices", records = "Records", analysis = "Analyse" }
 
 struct SeancesView: View {
     @Binding var path: [GymPage]
@@ -22,6 +22,7 @@ struct SeancesView: View {
     let openTargets: () -> Void
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var catalog: ExerciseCatalog
+    @EnvironmentObject private var advice: AdviceStore
     @State private var creating = false
 
     var body: some View {
@@ -39,6 +40,7 @@ struct SeancesView: View {
                     case .history: HistoryView(path: $path)
                     case .exercises: ExercisesView(path: $path)
                     case .records: RecordsView(path: $path)
+                    case .analysis: AnalysisView()
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
@@ -67,9 +69,15 @@ struct SeancesView: View {
         ViewThatFits(in: .horizontal) {
             choices(GymSection.allCases, .callout)
             choices(GymSection.allCases, .subheadline)
+            choices(GymSection.allCases, .footnote)
+            VStack(spacing: 4) {
+                choices([.routines, .history, .exercises], .callout)
+                choices([.records, .analysis], .callout)
+            }
             VStack(spacing: 4) {
                 choices([.routines, .history], .callout)
                 choices([.exercises, .records], .callout)
+                choices([.analysis], .callout)
             }
             VStack(spacing: 4) { ForEach(GymSection.allCases, id: \.self) { choices([$0], .callout) } }
         }
@@ -83,13 +91,15 @@ struct SeancesView: View {
                 let on = s == section
                 Button { section = s } label: {
                     Text(s.rawValue).font(font.weight(.bold)).lineLimit(1).fixedSize()
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, font == .footnote ? 1 : 4)
                         .foregroundStyle(on ? Theme.onAction : Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(on ? Theme.action : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .overlay(alignment: .topTrailing) { if s == .analysis && advice.inbox.isNew { NewDot().padding(5) } }
+                .accessibilityValue(s == .analysis && advice.inbox.isNew ? "nouveau" : "")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -125,6 +135,11 @@ struct GymDestination: View {
 }
 
 // MARK: Blocs communs
+
+/// Pastille « nouveau ».
+struct NewDot: View {
+    var body: some View { Circle().fill(Theme.add).frame(width: 9, height: 9).accessibilityHidden(true) }
+}
 
 /// Ligne qui ouvre une page : nom, détail dessous, valeur à droite.
 struct GymRow<Trailing: View>: View {

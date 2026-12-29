@@ -290,6 +290,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Baleze-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Macros;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Pour photographier l'étiquette nutritionnelle d'un aliment.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pour lire tes pas du jour et estimer les calories dépensées.";
@@ -409,6 +410,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Baleze-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Macros;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Pour photographier l'étiquette nutritionnelle d'un aliment.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pour lire tes pas du jour et estimer les calories dépensées.";
@@ -439,6 +441,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Baleze-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Macros;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Pour photographier l'étiquette nutritionnelle d'un aliment.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Pour lire tes pas du jour et estimer les calories dépensées.";

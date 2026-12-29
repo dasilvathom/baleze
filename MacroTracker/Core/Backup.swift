@@ -2,18 +2,22 @@ import Foundation
 
 /// Fichier de sauvegarde : journal, réglages, séances, routines et exercices. Aucune clé : elles restent dans le trousseau.
 struct Backup: Codable {
-    static let format = 1
+    /// 2 : avec les totaux par jour.
+    static let format = 2
 
     var app = "Baleze"
     var format = Backup.format
     var date: Date
     var journal: Journal
     var bibliotheque: GymLibrary
+    /// Absent des sauvegardes au format 1.
+    var suivi: FollowUp?
 
-    init(date: Date, journal: Journal, library: GymLibrary) {
+    init(date: Date, journal: Journal, library: GymLibrary, followUp: FollowUp? = nil) {
         self.date = date
         self.journal = journal
         bibliotheque = library
+        suivi = followUp
     }
 
     var data: Data {
@@ -39,7 +43,7 @@ struct Backup: Codable {
         struct Head: Decodable { let app: String; let format: Int }
         guard let head = try? JSONDecoder().decode(Head.self, from: data), head.app == "Baleze" else { throw FormatError("Ce fichier n'est pas une sauvegarde de Balèze, ou il est abîmé.") }
         guard head.format <= format else { throw FormatError("Cette sauvegarde vient d'une version plus récente de Balèze.") }
-        guard let b = try? JSONDecoder().decode(Backup.self, from: data), b.bibliotheque.version <= GymLibrary.currentVersion,
+        guard let b = try? JSONDecoder().decode(Backup.self, from: data), b.bibliotheque.version <= GymLibrary.currentVersion, b.suivi?.version ?? 1 <= FollowUp.currentVersion,
               let before = try? JSONSerialization.jsonObject(with: data), let after = try? JSONSerialization.jsonObject(with: b.data), covers(before, after)
         else { throw FormatError("Cette sauvegarde est abîmée. Rien n'a été changé.") }
         return b

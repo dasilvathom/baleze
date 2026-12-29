@@ -56,6 +56,7 @@ L'onglet Séances a trois parties :
 - Historique : toutes les séances, à modifier ou supprimer, et les séries par muscle de la semaine.
 - Exercices : ceux que tu as faits d'abord, puis toute la liste, avec recherche et filtres.
 - Records : le record principal de chaque exercice, du plus récent au plus ancien, avec recherche et filtres. Le détail est sur la fiche.
+- Analyse : la situation actuelle, quoi faire cette semaine et sur 4 à 8 semaines. Tout est calculé sur l'iPhone à partir des repas, des pesées, des pas et des séances. Aujourd'hui n'est jamais jugé. Un total par jour est gardé 180 jours (`suivi.json`), à part du journal.
 
 « Commencer » lance une routine, « Séance libre » une séance vide, « Refaire cette séance » une séance passée. La séance en cours est écrite à chaque changement dans son propre fichier et revient telle quelle si l'app est fermée. Le repos suit l'heure de fin, avec une notification quand l'app n'est pas à l'écran.
 
@@ -72,6 +73,8 @@ Dans Réglages > Objectifs, deux objectifs se lient, repos et séance. Chaque ma
 Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une fois dans « Dépensé » ; si elle est modifiée ou supprimée dans Balèze, « Dépensé » suit.
 
 « Lien Claude » (Réglages) échange les routines avec Claude par un dépôt GitHub privé : l'app lit `routines.json` à son ouverture et envoie les séances, un fichier par mois. Elle refuse un dépôt public. Un fichier avec une erreur est refusé en entier, et une routine changée des deux côtés n'est jamais remplacée sans demander. La clé reste dans le trousseau de l'iPhone. Le format est écrit par l'app dans le README du dépôt privé. Sans ce lien, tout marche pareil.
+
+L'app envoie aussi le suivi par jour (`suivi/AAAA-MM.json`) et lit l'avis de Claude (`analyse.json`), montré au-dessus du calcul. Un nouvel avis met une pastille sur Séances et Analyse. App fermée, iOS lui laisse vérifier de temps en temps et elle envoie une notification (Réglages > Notification des avis de Claude). Le simulateur ne sait pas lancer cette tâche : elle ne se vérifie que sur un iPhone.
 
 Quand le lien Claude est branché, une sauvegarde de toute l'app, sans aucune clé, part toute seule dans le dépôt privé (`sauvegarde/baleze.json`) quand on quitte l'app, si quelque chose a changé. L'historique du dépôt garde les anciennes, et « Restaurer depuis GitHub » les relit : le fichier est vérifié en entier avant de remplacer quoi que ce soit, et la dernière restauration peut s'annuler. Une app neuve ou vidée ne remplace jamais la sauvegarde du dépôt sans demander.
 

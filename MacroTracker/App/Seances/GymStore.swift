@@ -24,6 +24,8 @@ final class GymStore: ObservableObject {
     private var dirty = false
     private var bests: [String: ExerciseBest] = [:]
     private var allRecords: [ExerciseBests]?
+    /// Change à chaque modification : moins cher à comparer que toute la bibliothèque.
+    private(set) var revision = 0
 
     init(file: GymFile = .standard) {
         self.file = file
@@ -42,6 +44,7 @@ final class GymStore: ObservableObject {
         lastTimes = new.lastTimes
         bests = [:]
         allRecords = nil
+        revision += 1
         library = new
         let c = new.sessionChanges
         if c != changes { changes = c }

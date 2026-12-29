@@ -334,7 +334,7 @@ final class ClaudeTests: XCTestCase {
         for word in ["cle-secrete", "Bearer", "api-key", "token"] { XCTAssertFalse(text.contains(word)) }
 
         for bad in [text.replacingOccurrences(of: "\"start\"", with: "\"debut\""), text.replacingOccurrences(of: "\"exerciseID\" : \"hevy:B\"", with: "\"exerciseID\" : 3"), String(text.dropLast(40)), "", "{}",
-                    text.replacingOccurrences(of: "\"Baleze\"", with: "\"Autre\""), text.replacingOccurrences(of: "\"format\" : 1", with: "\"format\" : 9")] {
+                    text.replacingOccurrences(of: "\"Baleze\"", with: "\"Autre\""), text.replacingOccurrences(of: "\"format\" : 2", with: "\"format\" : 9")] {
             XCTAssertNotEqual(bad, text)
             XCTAssertThrowsError(try Backup.read(Data(bad.utf8)))
         }

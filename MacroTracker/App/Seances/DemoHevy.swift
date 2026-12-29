@@ -14,7 +14,26 @@ enum DemoHevy {
     static let live = LiveFile(url: URL.applicationSupportDirectory.appendingPathComponent("seance-essai-en-cours.json"))
     static let journal = URL.applicationSupportDirectory.appendingPathComponent("journal-essai.json")
     static let health = URL.applicationSupportDirectory.appendingPathComponent("sante-essai.json")
+    static let follow = URL.applicationSupportDirectory.appendingPathComponent("suivi-essai.json")
     static let isOn = arguments.contains("-hevy-essai")
+    /// « -analyse-essai » : une semaine d'aliments avec deux jours de fête, des pas et des pesées.
+    static let hasFood = isOn && arguments.contains("-analyse-essai")
+
+    static var walk: [String: Int] { Dictionary(uniqueKeysWithValues: DateKey.before(DateKey.from(Date()), count: 30).enumerated().map { ($1, 6000 + $0 % 5 * 900) }) }
+    static var weighIns: [WeighIn] { (0..<28).map { WeighIn(date: Date().addingTimeInterval(-Double($0) * 86400), kg: 78 + Double($0) * 0.075 + ($0 % 2 == 0 ? 0.2 : -0.2)) } }
+
+    private static func writeFood() {
+        let today = DateKey.from(Date()), eaten: [Double] = [2180, 2240, 2950, 2700, 2190, 2230, 2160]
+        var j = Journal(today: DateKey.adding(-7, to: today))
+        j.setPhase(.cut); j.setProfile(sex: .male, birthYear: 1990); j.setBody(weightKg: 78, heightCm: 178); j.setSteps(enabled: true)
+        for (i, k) in eaten.enumerated() {
+            j.setDay(.dietSport2)
+            j.add(name: "Repas", macros: Macros(kcal: k, prot: 158, gluc: 225, lip: 68 + max(k - 2300, 0) / 9, fibr: 24))
+            j.rollOver(to: DateKey.adding(i - 6, to: today))
+        }
+        try? FileManager.default.createDirectory(at: journal.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(j).write(to: journal, options: .atomic)
+    }
 
     static func install() {
         guard isOn else {
@@ -25,7 +44,9 @@ enum DemoHevy {
         HevyClient.network = { try answer($0) }
         if arguments.contains("-hevy-neuf") { UserDefaults.standard.removeObject(forKey: "dossiers-ouverts-essai") }
         DemoGitHub.install(arguments)
-        if arguments.contains("-hevy-neuf") { for url in [file.url, live.url, journal, health] { try? FileManager.default.removeItem(at: url) } }
+        if arguments.contains("-hevy-neuf") { for url in [file.url, live.url, journal, health, follow] { try? FileManager.default.removeItem(at: url) } }
+        if hasFood && arguments.contains("-hevy-neuf") { writeFood() }
+        if arguments.contains("-hevy-neuf") { UserDefaults.standard.removeObject(forKey: "avis-notifies-essai") }
     }
 
     /// Identifiant Hevy, nom français, nom anglais, muscle, autres muscles, matériel, type.

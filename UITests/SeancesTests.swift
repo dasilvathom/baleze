@@ -14,9 +14,15 @@ final class SeancesTests: XCTestCase {
         add(a)
     }
 
+    private var lastShot = Date.distantPast
+
     override func record(_ issue: XCTIssue) {
-        print("ÉCRAN AU MOMENT DE L'ÉCHEC\n\(app.debugDescription)")
-        capture("echec")
+        // XCTest passe aussi ici à chaque recherche sans résultat : une capture à la fois, sinon une bannière a le temps de partir
+        if Date().timeIntervalSince(lastShot) > 5 {
+            lastShot = Date()
+            print("ÉCRAN AU MOMENT DE L'ÉCHEC\n\(app.debugDescription)")
+            capture("echec")
+        }
         super.record(issue)
     }
 
@@ -649,7 +655,7 @@ final class SeancesTests: XCTestCase {
     func testRecordsGrandTexte() {
         for (name, size) in [("normal", "L"), ("grand", "XXXL"), ("tres-grand", "AccessibilityXXXL")] {
             launch(["-hevy-neuf", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
-            for s in ["Routines", "Historique", "Exercices", "Records"] {
+            for s in ["Routines", "Historique", "Exercices", "Records", "Analyse"] {
                 let b = app.buttons[s]
                 wait(b)
                 XCTAssertTrue(app.frame.contains(b.frame), "\(s) dépasse en \(name)")
@@ -657,6 +663,153 @@ final class SeancesTests: XCTestCase {
             app.buttons["Records"].tap()
             capture("30-selecteur-\(name)")
         }
+    }
+
+    private func link(_ more: [String]) {
+        takeOver(["-analyse-essai"] + more)
+        openLink()
+        let repo = app.textFields["Dépôt GitHub privé"], key = app.secureTextFields["Clé GitHub"]
+        repo.tap(); repo.typeText("essai/prive")
+        key.tap(); key.typeText("essai\n")
+        app.buttons["Connecter"].tap()
+        wait(app.staticTexts["Connecté"])
+    }
+
+    private func allowNotifications() {
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 4) { alert.buttons.element(boundBy: 1).tap() }
+    }
+
+    func testAnalyse() {
+        takeOver(["-analyse-essai", "-seances-130"])
+        app.buttons["Analyse"].tap()
+        wait(app.staticTexts["Situation actuelle"])
+        XCTAssertFalse(app.staticTexts["Avis de Claude"].exists)
+        wait(text("hors le"))
+        wait(text("C'est le bon rythme"))
+        capture("31-analyse")
+        reveal(app.staticTexts["À moyen terme"])
+        capture("32-analyse-court-terme")
+        app.swipeUp()
+        capture("33-analyse-moyen-terme")
+    }
+
+    func testAnalyseGrandTexte() {
+        takeOver(["-analyse-essai", "-seances-130"])
+        relaunch(["-analyse-essai", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        app.buttons["Séances"].tap()
+        app.buttons["Analyse"].tap()
+        wait(app.staticTexts["Situation actuelle"])
+        capture("40-analyse-grand-texte")
+        app.swipeUp()
+        capture("41-analyse-grand-texte")
+    }
+
+    func testAnalyseSansDonnees() {
+        launch(["-hevy-neuf"])
+        app.buttons["Analyse"].tap()
+        wait(text("Aucun jour terminé noté"))
+        wait(text("Aucune séance notée"))
+        capture("34-analyse-vide")
+    }
+
+    func testAvisDeClaude() {
+        link(["-avis"])
+        back()
+        app.buttons["Séances"].tap()
+        // Déjà là au branchement : affiché, mais pas annoncé
+        XCTAssertNotEqual(app.buttons["Analyse"].value as? String, "nouveau")
+        app.buttons["Analyse"].tap()
+        allowNotifications()
+        wait(app.staticTexts["Avis de Claude"])
+        wait(text("Reviens à ton objectif"))
+        capture("35-avis-de-claude")
+        reveal(app.staticTexts["Calcul de l'iPhone"])
+
+        // Nouvel avis, app ouverte : une pastille jusqu'à lecture
+        relaunch(["-analyse-essai", "-avis-nouveau"])
+        expectation(for: NSPredicate(format: "value == 'nouveau'"), evaluatedWith: app.buttons["Séances"])
+        waitForExpectations(timeout: 10)
+        app.buttons["Séances"].tap()
+        XCTAssertEqual(app.buttons["Analyse"].value as? String, "nouveau")
+        capture("36-pastille")
+        app.buttons["Analyse"].tap()
+        wait(text("Pèse-toi trois matins"))
+        app.buttons["Routines"].tap()
+        XCTAssertNotEqual(app.buttons["Analyse"].value as? String, "nouveau")
+
+        // Hors ligne, l'avis reste. Un fichier refusé ne le remplace pas
+        relaunch(["-analyse-essai", "-sans-internet"])
+        app.buttons["Séances"].tap()
+        app.buttons["Analyse"].tap()
+        wait(text("Pèse-toi trois matins"))
+        relaunch(["-analyse-essai", "-avis-invalide"])
+        app.buttons["Séances"].tap()
+        app.buttons["Analyse"].tap()
+        reveal(text("n'a pas été pris"))
+        XCTAssertTrue(text("Pèse-toi trois matins").exists)
+        relaunch(["-analyse-essai", "-avis-ancien"])
+        app.buttons["Séances"].tap()
+        app.buttons["Analyse"].tap()
+        wait(app.staticTexts["Ancien"])
+        capture("37-avis-ancien")
+
+        // Débranché : plus d'avis ni de réglage
+        app.buttons["Réglages"].tap()
+        reveal(app.switches["Notification des avis de Claude"])
+        capture("38-reglages")
+        openLink()
+        app.swipeUp()
+        reveal(app.buttons["Débrancher"])
+        app.buttons["Débrancher"].tap()
+        wait(app.buttons["Connecter"])
+        back()
+        XCTAssertFalse(app.switches["Notification des avis de Claude"].exists)
+        app.buttons["Séances"].tap()
+        wait(app.staticTexts["Situation actuelle"])
+        XCTAssertFalse(app.staticTexts["Avis de Claude"].exists)
+    }
+
+    func testNotificationAvis() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Nouvel avis de Claude")).firstMatch
+        link(["-avis"])
+        back()
+        app.buttons["Séances"].tap()
+        app.buttons["Analyse"].tap()
+        allowNotifications()
+
+        relaunch(["-analyse-essai", "-avis-arriere-plan"])
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(banner.waitForExistence(timeout: 15))
+        XCTAssertTrue(banner.label.contains("Dors et mange"), banner.label)
+        capture("39-notification")
+        banner.tap()
+        wait(text("Dors et mange comme d'habitude"))
+        XCTAssertTrue(app.buttons["Analyse"].isSelected)
+
+        // Le même avis n'est pas annoncé deux fois
+        XCUIDevice.shared.press(.home)
+        XCTAssertFalse(banner.waitForExistence(timeout: 8))
+
+        // App fermée : la notification ouvre aussi l'analyse
+        relaunch(["-analyse-essai", "-avis"])
+        expectation(for: NSPredicate(format: "value == 'nouveau'"), evaluatedWith: app.buttons["Séances"])
+        waitForExpectations(timeout: 10)
+        relaunch(["-analyse-essai", "-avis-arriere-plan"])
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(banner.waitForExistence(timeout: 15))
+        app.terminate()
+        if !banner.isHittable {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+            XCTAssertTrue(banner.waitForExistence(timeout: 5))
+        }
+        banner.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        wait(app.buttons["Analyse"])
+        XCTAssertTrue(app.buttons["Analyse"].isSelected)
     }
 
     func testLienClaude() {

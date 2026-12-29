@@ -50,6 +50,9 @@ final class StepsService: ObservableObject {
 
     /// Lit les pesées des 30 derniers jours. Vide sans accès à Santé.
     func readWeighIns() async {
+        #if DEBUG
+        if DemoHevy.hasFood { weighIns = DemoHevy.weighIns; return }
+        #endif
         var found: [WeighIn] = []
         #if SANTE
         if await authorizeHealth() { found = await weights(since: Date().addingTimeInterval(-31 * 86400)) }
@@ -98,6 +101,9 @@ final class StepsService: ObservableObject {
 
     /// Lit les pas de jours passés, dans Santé si elle répond, sinon avec le podomètre.
     func readPast(days: [String], sessions: [GymSession]) async {
+        #if DEBUG
+        if DemoHevy.hasFood { pastWalk = DemoHevy.walk; return }
+        #endif
         #if SANTE
         if await authorizeHealth() {
             let found = await past(days, sessions, read: healthSteps)

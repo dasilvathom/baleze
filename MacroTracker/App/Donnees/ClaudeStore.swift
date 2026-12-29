@@ -16,6 +16,7 @@ final class ClaudeStore: ObservableObject {
     private let secret: Secret
     private weak var gym: GymStore?
     private weak var store: Store?
+    private weak var follow: FollowUpStore?
     private var catalog: ExerciseCatalog?
     private var waiting: Task<Void, Never>?
     /// Un changement est arrivé pendant une synchronisation.
@@ -42,7 +43,8 @@ final class ClaudeStore: ObservableObject {
         return state.backup.date.map { "GitHub, le \(GymDate.text($0, "dMMMMjjmm"))" } ?? "Pas encore faite"
     }
 
-    func use(_ gym: GymStore, _ catalog: ExerciseCatalog, _ store: Store) {
+    func use(_ gym: GymStore, _ catalog: ExerciseCatalog, _ store: Store, _ follow: FollowUpStore) {
+        self.follow = follow
         self.gym = gym
         self.store = store
         self.catalog = catalog
@@ -126,7 +128,7 @@ final class ClaudeStore: ObservableObject {
         working = true
         var b = state.backup
         do {
-            try await RepoBackup(client: RepoClient(repo: repo, key: key)).send(Backup(date: Date(), journal: store.journal, library: gym.library), &b) { state.backup = $0; save() }
+            try await RepoBackup(client: RepoClient(repo: repo, key: key)).send(Backup(date: Date(), journal: store.journal, library: gym.library, followUp: follow?.followUp), &b) { state.backup = $0; save() }
             backupError = nil
         } catch { backupError = error.localizedDescription }
         working = false
@@ -185,7 +187,7 @@ final class ClaudeStore: ObservableObject {
                 l.take(file)
             }
             return gym.flush()
-        }, knows: { [catalog] id in gym.exercises[id] != nil || catalog?.all.contains { $0.id == id } ?? false })
+        }, knows: { [catalog] id in gym.exercises[id] != nil || catalog?.all.contains { $0.id == id } ?? false }, followUp: { [follow] in follow?.followUp ?? FollowUp() })
         var s = state
         do {
             try await sync.run(&s, choice: choice)

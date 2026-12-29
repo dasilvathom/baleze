@@ -1,5 +1,5 @@
 #if DEBUG
-import Foundation
+import UIKit
 
 /// Faux dépôt privé pour les tests d'écran, gardé dans un fichier du simulateur. Rien ne part sur internet.
 /// - « -github-claude » : Claude vient de renommer la première routine
@@ -9,6 +9,18 @@ enum DemoGitHub {
     static let state = URL.applicationSupportDirectory.appendingPathComponent("lien-essai.json")
     private static let file = URL.applicationSupportDirectory.appendingPathComponent("depot-essai.json")
     static let secret = Secret(service: "GitHub", account: "lien-essai")
+    static let advice = URL.applicationSupportDirectory.appendingPathComponent("avis-essai.json")
+    /// « -avis-arriere-plan » : quitter l'app fait un passage en arrière-plan, et Claude vient d'écrire un avis.
+    static let checksInBackground = ProcessInfo.processInfo.arguments.contains("-avis-arriere-plan")
+
+    private static func adviceFile(_ title: String, daysAgo: Int = 0) -> Data {
+        let list: (String, String, String) -> [[String: String]] = { [["titre": $0, "texte": $1, "etat": $2]] }
+        let o: [String: Any] = ["format": 1, "date": DateKey.adding(-daysAgo, to: DateKey.from(Date())),
+                                "situation": list("Ta sèche avance", "0,5 kg de moins par semaine depuis un mois, et tes charges tiennent.", "bien"),
+                                "courtTerme": list(title, "Trois jours au-dessus de l'objectif cette semaine, les autres sont bons.", "attention"),
+                                "moyenTerme": list("Garde trois séances par semaine", "C'est le rythme qui te réussit depuis deux mois.", "info")]
+        return (try? JSONSerialization.data(withJSONObject: o)) ?? Data()
+    }
     private static var files: [String: Data] = [:]
     /// Anciennes sauvegardes.
     private static let old = URL.applicationSupportDirectory.appendingPathComponent("depot-versions-essai.json")
@@ -17,7 +29,7 @@ enum DemoGitHub {
 
     static func install(_ arguments: [String]) {
         if arguments.contains("-hevy-neuf") {
-            for url in [state, URL.applicationSupportDirectory.appendingPathComponent("avant-restauration-essai.json")] + (arguments.contains("-github-garde") ? [] : [file, old]) { try? FileManager.default.removeItem(at: url) }
+            for url in [state, advice, URL.applicationSupportDirectory.appendingPathComponent("avant-restauration-essai.json")] + (arguments.contains("-github-garde") ? [] : [file, old]) { try? FileManager.default.removeItem(at: url) }
             secret.delete()
         }
         files = (try? JSONDecoder().decode([String: Data].self, from: Data(contentsOf: file))) ?? [:]
@@ -26,6 +38,10 @@ enum DemoGitHub {
             if arguments.contains("-github-claude") { f.routines[0].nom += " par Claude"; files["routines.json"] = f.data }
             if arguments.contains("-github-invalide") { files["routines.json"] = data.prefix(data.count / 2) }
         }
+        if arguments.contains("-avis") { files[ClaudeAdvice.path] = adviceFile("Reviens à ton objectif") }
+        if arguments.contains("-avis-ancien") { files[ClaudeAdvice.path] = adviceFile("Reviens à ton objectif", daysAgo: 20) }
+        if arguments.contains("-avis-nouveau") { files[ClaudeAdvice.path] = adviceFile("Pèse-toi trois matins") }
+        if arguments.contains("-avis-invalide") { files[ClaudeAdvice.path] = Data("{\"format\": 1".utf8) }
         RepoClient.network = { r in
             if arguments.contains("-sans-internet") { throw URLError(.notConnectedToInternet) }
             return try await answer(r)
@@ -33,6 +49,7 @@ enum DemoGitHub {
     }
 
     @MainActor private static func answer(_ r: URLRequest) throws -> (Data, Int) {
+        if checksInBackground, UIApplication.shared.applicationState == .background { files[ClaudeAdvice.path] = adviceFile("Dors et mange comme d'habitude") }
         func json(_ o: Any) throws -> Data { try JSONSerialization.data(withJSONObject: o) }
         let path = r.url?.path ?? "", repo = path.split(separator: "/").dropFirst().prefix(2).joined(separator: "/")
         if r.value(forHTTPHeaderField: "Authorization") != "Bearer essai" { return (Data(), 401) }

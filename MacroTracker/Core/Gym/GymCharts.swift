@@ -301,7 +301,7 @@ struct WeightAdvice: Equatable, Identifiable {
         }
     }
 
-    fileprivate static func next(_ kg: Double, _ e: Exercise) -> Double {
+    static func next(_ kg: Double, _ e: Exercise) -> Double {
         e.tracking == .assisted ? max(kg - step(e), 0) : kg + step(e)
     }
 }

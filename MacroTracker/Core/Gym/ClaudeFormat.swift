@@ -337,6 +337,8 @@ enum ClaudeText {
     | `routines.json` | l'app et Claude | dossiers et routines |
     | `seances/AAAA-MM.json` | l'app seulement | séances faites, un fichier par mois |
     | `exercices.json` | l'app seulement | exercices utilisables et leurs identifiants |
+    | `suivi/AAAA-MM.json` | l'app seulement | totaux de chaque jour terminé, un fichier par mois |
+    | `analyse.json` | Claude seulement | avis affiché dans Séances > Analyse |
     | `sauvegarde/baleze.json` | l'app seulement | sauvegarde de toute l'app |
     | `README.md` | l'app seulement | ce texte |
 
@@ -384,11 +386,35 @@ enum ClaudeText {
     3. Un fichier avec une seule erreur est refusé en entier. L'iPhone garde alors ses routines et l'app dit où est l'erreur.
     4. Si la même routine a changé ici et sur l'iPhone, rien n'est remplacé : l'app demande quelle version garder.
     5. L'app lit le fichier à son ouverture. Les changements y apparaissent à ce moment.
-    6. Ne jamais modifier ni supprimer `sauvegarde/baleze.json` : il sert à restaurer l'app. Ses anciennes versions sont dans l'historique du dépôt.
+    6. Ne jamais modifier ni supprimer `suivi/` ni `sauvegarde/baleze.json` : la sauvegarde sert à restaurer l'app. Ses anciennes versions sont dans l'historique du dépôt.
 
     ## seances/AAAA-MM.json
 
     Mêmes champs que les routines pour les exercices et les séries, avec ce qui a été fait. `debut` et `fin` sont en heure universelle (UTC). `routine` est l'identifiant de la routine suivie. Une correction se fait dans l'app : ce qui serait écrit ici est remplacé.
+
+    ## suivi/AAAA-MM.json
+
+    Un objet par jour terminé, sous sa date. `mange` et `cibles` : `kcal`, `prot`, `gluc`, `lip` et `fibr` (grammes sauf `kcal`). `objectif` est le nom de l'objectif du jour. `pas` ne compte pas ceux des séances. `depense` est la dépense totale estimée. `poids` est la moyenne des pesées du jour. `exclu` : jour retiré des moyennes. Ce qui n'est pas connu est absent, ce n'est pas zéro.
+
+    ## analyse.json
+
+    ```json
+    {
+      "format": 1,
+      "date": "2026-12-29",
+      "situation": [{ "titre": "Poids", "texte": "Une phrase courte, avec les chiffres.", "etat": "bien" }],
+      "courtTerme": [{ "titre": "Ce qu'il faut faire cette semaine", "texte": "Pourquoi." }],
+      "moyenTerme": [{ "titre": "Ce qu'il faut faire en 4 à 8 semaines", "texte": "Pourquoi." }]
+    }
+    ```
+
+    - Les trois listes sont obligatoires, avec 5 points au plus chacune, le plus important d'abord. Une liste peut être vide, pas les trois.
+    - Les cinq champs `format`, `date`, `situation`, `courtTerme` et `moyenTerme` sont obligatoires, sans aucun autre.
+    - `date` : AAAA-MM-JJ, pas plus tard que demain.
+    - `titre` : obligatoire, 80 caractères au plus, jamais deux fois le même dans une liste. `texte` : obligatoire, 400 au plus.
+    - `etat` : facultatif, `bien`, `attention` ou `info`.
+    - Un champ inconnu ou mal écrit fait refuser le fichier : l'app garde l'avis d'avant.
+    - L'app ne l'écrit jamais. Sans ce fichier, la partie n'est pas affichée. Après 14 jours, elle est marquée « ancien ».
 
     ## exercices.json
 

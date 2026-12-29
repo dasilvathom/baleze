@@ -10,12 +10,30 @@ struct MacroTrackerApp: App {
     @StateObject private var catalog = ExerciseCatalog()
     @StateObject private var claude = Self.makeClaude()
     @StateObject private var health = Self.makeHealth()
+    @StateObject private var follow = Self.makeFollow()
+    @StateObject private var advice = Self.advice
     @Environment(\.scenePhase) private var phase
 
     init() {
         #if DEBUG
         DemoHevy.install()
         #endif
+        // Dès le lancement, même en arrière-plan ou depuis une notification
+        _ = Self.advice
+    }
+
+    private static let advice: AdviceStore = {
+        #if DEBUG
+        if DemoHevy.isOn { return AdviceStore(file: DemoGitHub.advice, secret: DemoGitHub.secret, notifiesKey: "avis-notifies-essai") }
+        #endif
+        return AdviceStore()
+    }()
+
+    private static func makeFollow() -> FollowUpStore {
+        #if DEBUG
+        if DemoHevy.isOn { return FollowUpStore(file: DemoHevy.follow) }
+        #endif
+        return FollowUpStore()
     }
 
     private static var journalFile: URL {
@@ -67,6 +85,8 @@ struct MacroTrackerApp: App {
                 .environmentObject(catalog)
                 .environmentObject(claude)
                 .environmentObject(health)
+                .environmentObject(follow)
+                .environmentObject(advice)
                 .environment(\.locale, Locale(identifier: "fr_FR"))
                 .tint(Theme.ink)
                 .foregroundStyle(Theme.ink)
@@ -84,8 +104,14 @@ struct MacroTrackerApp: App {
                 }
                 .onAppear {
                     live.gym = gym
-                    claude.use(gym, catalog, store)
+                    claude.use(gym, catalog, store, follow)
+                    advice.use(claude.state.repo)
                 }
+                .onReceive(claude.$state.map(\.repo).removeDuplicates().dropFirst()) { advice.use($0) }
+                // Les pas et les pesées des jours passés viennent d'être lus, ou le jour a changé
+                .onReceive(steps.$pastWalk.dropFirst().receive(on: DispatchQueue.main)) { _ in follow.update(store, steps, hevy) }
+                .onReceive(steps.$weighIns.dropFirst().receive(on: DispatchQueue.main)) { _ in follow.update(store, steps, hevy) }
+                .onReceive(store.$journal.map(\.history).removeDuplicates().debounce(for: .seconds(1), scheduler: DispatchQueue.main)) { _ in follow.update(store, steps, hevy) }
                 .onReceive(gym.$library) { if gym.isOpen { store.follow($0) } }
                 .onReceive(gym.$library.dropFirst().debounce(for: .seconds(1), scheduler: DispatchQueue.main)) { _ in
                     claude.syncSoon()
@@ -105,19 +131,30 @@ struct MacroTrackerApp: App {
                     Text("Vérifie la place libre sur l'iPhone, puis relance Balèze.")
                 }
         }
+        .backgroundTask(.appRefresh(AdviceStore.task)) { await Self.advice.check() }
         .onChange(of: phase) { newPhase in
             guard newPhase == .active else {
                 gym.flush()
-                if newPhase == .background { claude.leave() }
+                if newPhase == .background {
+                    claude.leave()
+                    advice.schedule()
+                    #if DEBUG
+                    if DemoGitHub.checksInBackground { Task { await advice.check() } }
+                    #endif
+                }
                 return
             }
             gym.open()
             live.open()
             store.refreshDay()
             if gym.isOpen { store.follow(gym.library) }
-            Task { await store.refresh(steps, hevy) }
             Task {
-                claude.use(gym, catalog, store)
+                await store.refresh(steps, hevy)
+                if store.journal.settings.stepsEnabled { await steps.readWeighIns() }
+            }
+            Task { await advice.refresh() }
+            Task {
+                claude.use(gym, catalog, store, follow)
                 await claude.open()
             }
             sendHealth()

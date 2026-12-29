@@ -23,6 +23,7 @@ struct RootView: View {
     }
 
     @EnvironmentObject private var claude: ClaudeStore
+    @EnvironmentObject private var advice: AdviceStore
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
     @EnvironmentObject private var hevy: HevyService
@@ -62,6 +63,15 @@ struct RootView: View {
         } message: { Text(claude.state.conflicts.joined(separator: ", ")) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+        .onReceive(advice.$wantsOpen) { open in
+            guard open else { return }
+            advice.wantsOpen = false
+            adding = false
+            live.isShown = false
+            gymPath = []
+            gymSection = .analysis
+            tab = .gym
+        }
         .task(id: PastSteps(store.journal, hevy)) {
             await PastSteps(store.journal, hevy).read(steps)
             if !Task.isCancelled { pastRead = true }
@@ -86,7 +96,9 @@ struct RootView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .overlay(alignment: .topTrailing) { if t == .gym && advice.inbox.isNew { NewDot().padding(8) } }
                     .accessibilityLabel(t.label)
+                    .accessibilityValue(t == .gym && advice.inbox.isNew ? "nouveau" : "")
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }

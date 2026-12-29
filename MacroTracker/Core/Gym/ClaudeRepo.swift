@@ -221,6 +221,7 @@ struct RepoSync {
     /// Applique des routines venues du dépôt et les enregistre. Faux si elles n'ont pas pu l'être.
     let apply: (RoutineFile) -> Bool
     let knows: (String) -> Bool
+    var followUp: () -> FollowUp = { FollowUp() }
     var now: () -> Date = Date.init
 
     /// `state` est à jour même après une erreur : la fois suivante reprend où celle-ci s'est arrêtée.
@@ -236,6 +237,8 @@ struct RepoSync {
         for path in months.keys.sorted() { try await send(path, months[path]!, "Séances", &state) }
         // Un mois dont toutes les séances ont été supprimées
         for path in state.sent.keys.sorted() where path.hasPrefix("seances/") && months[path] == nil { try await send(path, WorkoutFile.empty(path), "Séances", &state) }
+        let totals = FollowUpFile.all(followUp())
+        for path in totals.keys.sorted() { try await send(path, totals[path]!, "Suivi", &state) }
         if let problem { throw problem }
         state.lastDone = now()
     }
