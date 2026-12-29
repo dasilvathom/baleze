@@ -715,6 +715,10 @@ final class SeancesTests: XCTestCase {
         app.buttons["Analyse"].tap()
         wait(text("Trop tôt pour conclure"))
         capture("52-analyse-equilibre")
+        relaunch(["-analyse-essai", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        app.buttons["Réglages"].tap()
+        wait(app.buttons["Prise de masse"])
+        capture("53-reglages-grand-texte")
     }
 
     func testObjectifAuto() {
@@ -814,8 +818,8 @@ final class SeancesTests: XCTestCase {
         app.buttons["Analyse"].tap()
         wait(app.staticTexts["Situation actuelle"])
         XCTAssertTrue(app.buttons["Nouvelle analyse"].exists)
-        wait(text("hors le"))
-        wait(text("C'est le bon rythme"))
+        reveal(text("hors le"))
+        reveal(text("C'est le bon rythme"))
         capture("31-analyse")
         reveal(app.staticTexts["À moyen terme"])
         capture("32-analyse-court-terme")
@@ -1238,7 +1242,8 @@ final class SeancesTests: XCTestCase {
         for _ in 0..<5 { board.buttons["15 secondes en moins"].tap() }
         sleep(1)
         capture("22-verrouille-cinq-appuis")
-        XCTAssertTrue(board.buttons["Série faite"].waitForExistence(timeout: 75))
+        // iOS ne rafraîchit la carte que 2 minutes au moins après son dernier changement
+        XCTAssertTrue(board.buttons["Série faite"].waitForExistence(timeout: 150))
         capture("23-verrouille-repos-fini")
         app.activate()
     }
@@ -1249,7 +1254,12 @@ final class SeancesTests: XCTestCase {
         app.launchArguments = Array(base.dropFirst())
         app.launch()
         app.buttons["Séances"].tap()
-        if app.buttons["Séance libre"].waitForExistence(timeout: 3) { app.buttons["Séance libre"].tap() }
+        // Reste d'un essai interrompu
+        if app.buttons["Terminer"].waitForExistence(timeout: 3) {
+            reveal(app.buttons["Abandonner la séance"]); app.buttons["Abandonner la séance"].tap()
+            wait(app.buttons["Abandonner"]); app.buttons["Abandonner"].tap()
+        }
+        wait(app.buttons["Séance libre"]); app.buttons["Séance libre"].tap()
         wait(app.buttons["Ajouter un exercice"])
         app.buttons["Ajouter un exercice"].tap()
         let search = app.textFields["Chercher un exercice"]
@@ -1265,9 +1275,8 @@ final class SeancesTests: XCTestCase {
         sleep(1)
         wait(board.buttons["Série faite"])
         board.buttons["Série faite"].tap()
-        sleep(3)
+        XCTAssertTrue(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1 série sur'")).firstMatch.waitForExistence(timeout: 20))
         capture("24-verrouille-app-fermee")
-        XCTAssertTrue(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1 série sur'")).firstMatch.exists)
         // Tuée encore une fois : la série était bien enregistrée
         app.terminate()
         app.launch()

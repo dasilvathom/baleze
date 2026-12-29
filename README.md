@@ -56,7 +56,7 @@ L'onglet Séances a trois parties :
 - Historique : toutes les séances, à modifier ou supprimer, et les séries par muscle de la semaine.
 - Exercices : pas d'onglet. La liste complète, avec recherche, filtres et création, s'ouvre en ajoutant un exercice à une routine ou à une séance. Les fiches s'ouvrent depuis Records, une routine ou une séance.
 - Records : le record principal de chaque exercice, du plus récent au plus ancien, avec recherche et filtres. Le détail est sur la fiche.
-- Objectif « Auto » (accueil, choix du jour) : calories calculées d'après la dépense prévue du jour (base assise, pas faits et pas habituels du reste de la journée, séance faite ou prévue), moins 15 % en sèche, plus 8 % en prise de masse, jamais sous le métabolisme de base. Un jour fini garde l'objectif de sa vraie dépense. Les paires d'objectifs ne s'appliquent pas. Règle et constantes : `Core/AutoGoal.swift`.
+- Objectif « Auto » (accueil, choix du jour) : calories calculées d'après la dépense prévue du jour (base assise, pas faits et pas habituels du reste de la journée, séance faite ou prévue), moins 15 % en sèche, égales à la dépense en équilibre, plus 8 % en prise de masse, jamais sous le métabolisme de base. Un jour fini garde l'objectif de sa vraie dépense. Les paires d'objectifs ne s'appliquent pas. Règle et constantes : `Core/AutoGoal.swift`.
 - Analyse : la situation actuelle, quoi faire cette semaine et sur 4 à 8 semaines. Tout est calculé sur l'iPhone à partir des repas, des pesées, des pas et des séances. Aujourd'hui n'est jamais jugé. En sèche, un poids stable ne fait pas conseiller moins de calories avec moins de 21 jours notés, ou si les calories viennent de remonter. Un total par jour est gardé 180 jours (`suivi.json`), à part du journal.
 
 « Commencer » lance une routine, « Séance libre » une séance vide, « Refaire cette séance » une séance passée. La séance en cours est écrite à chaque changement dans son propre fichier et revient telle quelle si l'app est fermée. Le repos suit l'heure de fin, avec une notification quand l'app n'est pas à l'écran.
@@ -75,11 +75,13 @@ Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une f
 
 L'app envoie aussi le suivi par jour (`suivi/AAAA-MM.json`) et lit l'avis de Claude (`analyse.json`), montré au-dessus du calcul. Un nouvel avis met une pastille sur Séances et Analyse. App fermée, iOS lui laisse vérifier de temps en temps et elle envoie une notification (Réglages > Notification des avis de Claude). Le simulateur ne sait pas lancer cette tâche : elle ne se vérifie que sur un iPhone.
 
+« Nouvelle analyse » (Séances > Analyse) envoie les données en attente, puis appelle une tâche Claude (`Core/Gym/AnalysisCall.swift`), une seule fois et sans aucune donnée. L'adresse et la clé de la tâche se collent dans Réglages > Lien Claude et restent dans le trousseau. L'app relit ensuite `analyse.json` pendant 20 minutes au plus.
+
 Quand le lien Claude est branché, une sauvegarde de toute l'app, sans aucune clé, part toute seule dans le dépôt privé (`sauvegarde/baleze.json`) quand on quitte l'app, si quelque chose a changé. L'historique du dépôt garde les anciennes, et « Restaurer depuis GitHub » les relit : le fichier est vérifié en entier avant de remplacer quoi que ce soit, et la dernière restauration peut s'annuler. Une app neuve ou vidée ne remplace jamais la sauvegarde du dépôt sans demander.
 
 « Séances dans Santé » (variante Santé, éteint au départ) y écrit les séances faites dans Balèze, jamais celles reprises de Hevy. Une séance modifiée ou supprimée l'est aussi dans Santé.
 
-À partir d'iOS 16.1, la série et le repos en cours s'affichent sur l'écran verrouillé (extension `EcranVerrouille`).
+À partir d'iOS 16.1, la série et le repos en cours s'affichent sur l'écran verrouillé (extension `EcranVerrouille`). À partir d'iOS 17, des boutons cochent la série et règlent le repos sans ouvrir l'app (`LiveButtonIntent`). App fermée, iOS ne rafraîchit la carte que 2 minutes au moins après son dernier changement : après un repos plus court, « Passer » fait revenir « Série faite ».
 
 Les exercices, consignes et images viennent de [RepDB](https://repdb.co) (Exercise data by RepDB). La licence interdit de les republier : l'app les télécharge sur l'iPhone et les garde pour marcher sans internet. Les traductions sont dans `MacroTracker/Prive/exercices-fr.json`, ignoré par git : ne jamais l'ajouter, ce dépôt est public. L'app en garde une copie sur l'iPhone, donc une version compilée sans ce fichier conserve le français.
 
@@ -101,7 +103,7 @@ Le « Bilan du jour » montre la dépense d'aujourd'hui : métabolisme de base �
 
 Le déficit ou le surplus du jour = calories des aliments notés - dépense d'aujourd'hui. « 7 jours » fait le même calcul pour chaque jour passé (métabolisme de base × 1,4 + pas et séances de ce jour), sauf les jours sans aliment noté ou sans pas connus.
 
-Dans Réglages, « Période en cours » choisit les couleurs du déficit et du surplus : déficit en vert en sèche, surplus en vert en prise de masse, écart de 100 kcal au plus en vert en équilibre. Ce choix ne change ni les objectifs ni les types de jour.
+Dans Réglages, « Période en cours » choisit les couleurs du déficit et du surplus : déficit en vert en sèche, surplus en vert en prise de masse, écart de 100 kcal au plus en vert en équilibre. Ce choix règle aussi l'objectif Auto et l'analyse, mais ne change ni les autres objectifs ni les types de jour.
 
 ## Objectifs
 
