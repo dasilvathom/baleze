@@ -5,6 +5,7 @@ import Foundation
 /// - « -hevy-essai » : compte déjà connecté, séances gardées dans un fichier à part
 /// - « -hevy-neuf » : repart en plus d'un fichier vide
 /// - « -sans-internet » : ni Hevy ni RepDB ne répondent
+/// - « -seances-130 » : 130 séances sur dix mois, avec des charges qui progressent
 /// - « -hevy-panne » : la troisième page ne répond pas
 enum DemoHevy {
     private static let arguments = ProcessInfo.processInfo.arguments
@@ -73,16 +74,30 @@ enum DemoHevy {
     private static let workouts: [[String: Any]] = {
         let iso = ISO8601DateFormatter(), calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
-        return (0..<34).map { i in
+        let many = arguments.contains("-seances-130")
+        return (0..<(many ? 130 : 34)).map { i in
             let p = [0, 1, 2, 3][i % 4], day = calendar.date(byAdding: .day, value: -(i * 2), to: today)!
             // Celle du jour vient de finir, pour ne jamais être dans le futur
             let start = i == 0 ? max(today, Date().addingTimeInterval(-3600)) : day.addingTimeInterval(18 * 3600)
             let end = i == 0 ? min(start.addingTimeInterval(plans[p].start * 60), Date()) : start.addingTimeInterval(plans[p].start * 60)
             return ["id": "w\(i)", "title": plans[p].title, "description": i == 0 ? "Bonne séance" : "", "routine_id": plans[p].id,
                     "start_time": iso.string(from: start), "end_time": iso.string(from: end), "updated_at": iso.string(from: end),
-                    "exercises": entries(p, planned: false)]
+                    "exercises": many ? lighter(entries(p, planned: false), 1 - Double(i) / 260 + Double(i % 3) * 0.04) : entries(p, planned: false)]
         }
     }()
+
+    /// Charges d'il y a quelques mois, au demi-kilo.
+    private static func lighter(_ list: [[String: Any]], _ k: Double) -> [[String: Any]] {
+        list.map { e in
+            var e = e
+            e["sets"] = (e["sets"] as? [[String: Any]])?.map { s in
+                var s = s
+                if let kg = s["weight_kg"] as? Double { s["weight_kg"] = (kg * k * 2).rounded() / 2 }
+                return s
+            }
+            return e
+        }
+    }
 
     private static func answer(_ r: URLRequest) throws -> (Data, Int) {
         if arguments.contains("-sans-internet") { throw URLError(.notConnectedToInternet) }

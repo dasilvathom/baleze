@@ -7,6 +7,7 @@ struct FinishView: View {
     let back: () -> Void
     @State private var minutes: Double?
     @State private var updatesRoutine = false
+    @State private var accepted: Set<UUID> = []
     @State private var failed = false
     @EnvironmentObject private var liveStore: LiveStore
     @EnvironmentObject private var gym: GymStore
@@ -43,6 +44,7 @@ struct FinishView: View {
                 }
                 records
                 if let change { objective(change, isToday: DateKey.from(w.start) == store.journal.date) }
+                advice
                 routine
                 if failed { Text("La séance n'a pas pu être enregistrée. Vérifie la place libre sur l'iPhone, puis réessaie.").font(.subheadline).foregroundStyle(Theme.bad) }
                 Button("Enregistrer") { save(w, follow: true) }.buttonStyle(.wide)
@@ -58,7 +60,9 @@ struct FinishView: View {
 
     private func save(_ w: Workout, follow: Bool) {
         UIApplication.shared.endEditing()
-        let newRoutine = updatesRoutine ? changed : nil
+        var newRoutine = updatesRoutine ? changed : nil
+        let weights = advices.filter { accepted.contains($0.id) }
+        if !weights.isEmpty, let r = newRoutine ?? gym.library.routine(live.routineID) { newRoutine = live.applying(weights, to: r, gym.exercises) }
         // La séance d'abord. Celle en cours n'est effacée qu'une fois l'autre écrite
         guard gym.save(w, routine: newRoutine) else { failed = true; return }
         if follow { store.update { $0.sessionDone(on: DateKey.from(w.start)) } }
@@ -132,6 +136,54 @@ struct FinishView: View {
                 .accessibilityElement(children: .combine)
             }
             Note("Tu étais en \(s.label(for: c.from)). La séance fait passer la journée en \(s.label(for: c.to)).")
+        }
+    }
+
+    // MARK: Conseil de poids
+
+    private var advices: [WeightAdvice] {
+        guard gym.library.settings.suggestsWeight, let r = gym.library.routine(live.routineID) else { return [] }
+        return live.advice(r, gym.exercises)
+    }
+
+    @ViewBuilder private var advice: some View {
+        let list = advices
+        if !list.isEmpty {
+            Card(spacing: 8) {
+                CardTitle("À la prochaine séance")
+                ForEach(list) { a in
+                    let name = gym.exercises[a.exerciseID]?.name ?? "Exercice"
+                    if let to = a.to {
+                        Toggle(isOn: Binding(get: { accepted.contains(a.id) }, set: { if $0 { accepted.insert(a.id) } else { accepted.remove(a.id) } })) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                adviceText(name, a)
+                                StatePill(text: "Passer à \(charge(to, a))", good: true)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                        .tint(Theme.switchOn)
+                    } else {
+                        HStack(spacing: 8) {
+                            adviceText(name, a)
+                            Spacer(minLength: 8)
+                            Text("reste à \(charge(a.from, a))").font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
+                        }
+                        .frame(minHeight: 48)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+
+    private func charge(_ kg: Double, _ a: WeightAdvice) -> String { GymText.kg(kg) + (a.assisted ? " d'aide" : "") }
+
+    private func adviceText(_ name: String, _ a: WeightAdvice) -> some View {
+        let reps = a.reps.map { Format.value($0) }
+        let made = Set(reps).count == 1 && reps.count > 1 ? "\(reps[0]) reps partout" : (reps.count > 1 ? reps.dropLast().joined(separator: ", ") + " et " + reps.last! : reps.first ?? "0") + " reps"
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(.body.weight(.semibold))
+            Text("\(made) à \(charge(a.from, a))").font(.subheadline).foregroundStyle(Theme.secondary)
         }
     }
 

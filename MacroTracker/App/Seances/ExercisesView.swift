@@ -248,6 +248,8 @@ struct ExerciseView: View {
                     HStack(spacing: 8) { ForEach(images, id: \.self) { ExerciseImage(path: $0).frame(maxWidth: 300) } }.frame(maxWidth: .infinity)
                 }
                 if !times.isEmpty {
+                    ExerciseChart(exercise: e)
+                    ExerciseRecords(exercise: e)
                     Card(spacing: 8) {
                         CardTitle("Dernières fois")
                         ForEach(times.prefix(whole ? times.count : 5)) { t in

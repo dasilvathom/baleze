@@ -9,6 +9,8 @@ enum GymPage: Hashable {
     case workouts
     case exercise(String)
     case catalog
+    case charts
+    case month
 }
 
 enum GymSection: String, CaseIterable { case routines = "Routines", history = "Historique", exercises = "Exercices" }
@@ -101,6 +103,8 @@ struct GymDestination: View {
         case .workouts: AllWorkoutsView(path: $path)
         case .exercise(let id): ExerciseView(id: id, path: $path)
         case .catalog: CatalogView(path: $path)
+        case .charts: ChartsView()
+        case .month: MonthView()
         }
     }
 }

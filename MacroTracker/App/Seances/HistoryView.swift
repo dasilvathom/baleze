@@ -16,11 +16,18 @@ struct HistoryView: View {
                 Button("Toutes mes séances (\(all.count))") { path = [.workouts] }.buttonStyle(.wideSoft)
             }
         }
-        if !all.isEmpty { muscles }
+        if !all.isEmpty {
+            Card(spacing: 4) {
+                CardTitle("Mes progrès")
+                GymRow(name: "Bilan du mois", open: { path = [.month] }) {}
+                GymRow(name: "Graphiques", open: { path = [.charts] }) {}
+            }
+            muscles
+        }
     }
 
     private var muscles: some View {
-        let interval = GymWeek.interval(Date(), offset: week), list = gym.library.setsByMuscle(in: interval), top = Double(list.first?.sets ?? 1)
+        let interval = GymWeek.interval(Date(), offset: week), list = gym.library.setsByMuscle(in: interval)
         return Card(spacing: 8) {
             CardTitle("Séries par muscle")
             HStack {
@@ -30,19 +37,7 @@ struct HistoryView: View {
                     .disabled(week == 0).opacity(week == 0 ? 0.35 : 1)
             }
             if list.isEmpty { Note("Aucune série cette semaine.") }
-            ForEach(list, id: \.muscle) { m in
-                HStack(spacing: 10) {
-                    Text(m.muscle).font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 96, alignment: .leading)
-                    GeometryReader { g in
-                        RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Theme.walk).frame(width: g.size.width * Double(m.sets) / top)
-                    }
-                    .frame(height: 14)
-                    Text("\(m.sets)").font(.figure(.title3)).frame(width: 34, alignment: .trailing)
-                }
-                .frame(minHeight: 28)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(m.muscle) : \(m.sets) séries")
-            }
+            MuscleBars(list: list)
         }
     }
 }

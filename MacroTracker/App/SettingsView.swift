@@ -359,6 +359,7 @@ struct GymSettingsView: View {
                 Card(spacing: 6) {
                     CardTitle("Séries")
                     toggle("Compter l'échauffement", \.countsWarmup)
+                    toggle("Conseil de poids", \.suggestsWeight)
                     HStack {
                         Text("Valeurs d'avant").font(.body.weight(.semibold))
                         Spacer()

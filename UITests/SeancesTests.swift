@@ -38,8 +38,8 @@ final class SeancesTests: XCTestCase {
     private func text(_ part: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch }
     private func back() { app.navigationBars.buttons.firstMatch.tap() }
 
-    private func takeOver() {
-        launch(["-hevy-neuf"])
+    private func takeOver(_ more: [String] = []) {
+        launch(["-hevy-neuf"] + more)
         wait(app.buttons["Reprendre mes séances et routines"])
         capture("01-avant-reprise")
         app.buttons["Reprendre mes séances et routines"].tap()
@@ -428,5 +428,121 @@ final class SeancesTests: XCTestCase {
         reveal(app.buttons["Séance libre"])
         app.buttons["Séance libre"].tap()
         wait(app.buttons["Terminer"])
+    }
+
+    // MARK: Fiches, graphiques et conseil de poids
+
+    func testProgres() {
+        takeOver(["-seances-130"])
+        app.buttons["Historique"].tap()
+        wait(app.buttons["Toutes mes séances (130)"])
+        reveal(button("Bilan du mois"))
+        capture("01-mes-progres")
+        button("Graphiques").tap()
+        wait(app.navigationBars["Graphiques"])
+        XCTAssertFalse(app.buttons["Semaine suivante"].isEnabled)
+        capture("02-graphiques-semaines")
+        app.buttons["Semaine précédente"].tap()
+        XCTAssertTrue(app.buttons["Semaine suivante"].isEnabled)
+        app.buttons["Mois"].tap()
+        wait(app.buttons["Mois précédent"])
+        capture("03-graphiques-mois")
+        app.swipeUp()
+        reveal(button("Muscle : "))
+        button("Muscle : ").tap()
+        app.buttons["Pecs"].tap()
+        wait(button("Muscle : Pecs"))
+        capture("04-series-pecs")
+        let body = app.descendants(matching: .any)["Silhouette des muscles"].firstMatch
+        reveal(body)
+        app.swipeUp(velocity: .slow)
+        XCTAssertTrue((body.value as? String ?? "").contains("séries"))
+        capture("05-silhouette")
+        back()
+
+        reveal(button("Bilan du mois"))
+        button("Bilan du mois").tap()
+        wait(app.navigationBars["Bilan du mois"])
+        wait(app.staticTexts["Par rapport au mois d'avant"])
+        capture("06-bilan-du-mois")
+        app.swipeUp()
+        capture("07-bilan-suite")
+        app.swipeDown(velocity: .fast)
+        app.buttons["Mois précédent"].tap()
+        wait(app.buttons["Mois suivant"])
+        capture("08-bilan-mois-passe")
+        for _ in 0..<12 where app.buttons["Mois précédent"].isEnabled { app.buttons["Mois précédent"].tap() }
+        wait(text("rien à comparer"))
+        capture("09-bilan-premier-mois")
+        back()
+
+        app.swipeDown(velocity: .fast)
+        app.buttons["Exercices"].tap()
+        reveal(app.buttons["Voir les 12"])
+        app.buttons["Voir les 12"].tap()
+        reveal(button("Relevé de bassin"))
+        button("Relevé de bassin").tap()
+        wait(app.staticTexts["Poids maximum"].firstMatch)
+        reveal(app.buttons["1 an"])
+        capture("10-fiche-courbe")
+        app.buttons["1 rep"].tap()
+        wait(app.staticTexts["1 rep estimée"].firstMatch)
+        app.buttons["Tout"].tap()
+        capture("11-fiche-1-rep")
+        app.swipeUp()
+        reveal(app.staticTexts["Records par reps"])
+        capture("12-fiche-records")
+        back()
+        for _ in 0..<4 where !button("Tapis de course").isHittable { app.swipeDown(velocity: .slow) }
+        button("Tapis de course").tap()
+        wait(app.staticTexts["Distance"].firstMatch)
+        reveal(app.buttons["Tout"])
+        capture("13-fiche-distance")
+    }
+
+    func testConseilDePoids() {
+        takeOver()
+        reveal(button("Corps entier, "))
+        button("Corps entier, ").tap()
+        reveal(app.buttons["Commencer"])
+        app.buttons["Commencer"].tap()
+        wait(app.buttons["Terminer"])
+        // Échauffement, puis les trois séries à 12 reps
+        for i in 1...4 {
+            if i > 1 {
+                let reps = app.textFields["Reps, série \(i)"]
+                reps.tap()
+                reps.typeText("12")
+                app.buttons["OK"].tap()
+            }
+            app.buttons["Cocher la série \(i)"].tap()
+            if i == 1 { refuseNotifications() }
+        }
+        app.buttons["Terminer"].tap()
+        wait(app.staticTexts["Séance terminée"])
+        let accept = app.switches.matching(NSPredicate(format: "label CONTAINS 'Passer à 115 kg'")).firstMatch
+        reveal(accept)
+        XCTAssertEqual(accept.value as? String, "0", "rien n'est accepté d'avance")
+        accept.switches.firstMatch.tap()
+        XCTAssertEqual(accept.value as? String, "1")
+        capture("14-conseil-de-poids")
+        reveal(app.buttons["Enregistrer"])
+        app.buttons["Enregistrer"].tap()
+        // La page de la routine, derrière, montre la nouvelle charge
+        wait(text("115 kg"))
+        sleep(1)
+        capture("15-routine-apres-conseil")
+        back()
+
+        // Désactivé dans les Réglages
+        app.buttons["Réglages"].tap()
+        reveal(app.buttons["Repos et séries"].firstMatch)
+        app.buttons["Repos et séries"].firstMatch.tap()
+        let setting = app.switches["Conseil de poids"]
+        wait(setting)
+        XCTAssertEqual(setting.value as? String, "1")
+        capture("16-reglage")
+        setting.switches.firstMatch.tap()
+        XCTAssertEqual(setting.value as? String, "0")
     }
 }
