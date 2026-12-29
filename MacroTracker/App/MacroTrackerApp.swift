@@ -78,12 +78,13 @@ struct MacroTrackerApp: App {
                         if gym.isOpen { store.follow(gym.library) }
                         // Rattrape un envoi qui n'a pas pu se faire
                         if claude.error != nil { await claude.sync() }
+                        if claude.backupError != nil { await claude.backUp() }
                         if health.error != nil { sendHealth() }
                     }
                 }
                 .onAppear {
                     live.gym = gym
-                    claude.use(gym, catalog)
+                    claude.use(gym, catalog, store)
                 }
                 .onReceive(gym.$library) { if gym.isOpen { store.follow($0) } }
                 .onReceive(gym.$library.dropFirst().debounce(for: .seconds(1), scheduler: DispatchQueue.main)) { _ in
@@ -105,15 +106,19 @@ struct MacroTrackerApp: App {
                 }
         }
         .onChange(of: phase) { newPhase in
-            guard newPhase == .active else { gym.flush(); return }
+            guard newPhase == .active else {
+                gym.flush()
+                if newPhase == .background { claude.leave() }
+                return
+            }
             gym.open()
             live.open()
             store.refreshDay()
             if gym.isOpen { store.follow(gym.library) }
             Task { await store.refresh(steps, hevy) }
             Task {
-                claude.use(gym, catalog)
-                await claude.sync()
+                claude.use(gym, catalog, store)
+                await claude.open()
             }
             sendHealth()
         }

@@ -6,6 +6,10 @@ private final class FakeGitHub: @unchecked Sendable {
     var files: [String: (Data, Int)] = [:]
     var isPrivate = true, push = true, offline = false, refused = false, fullName = "bob/essai"
     var log: [URLRequest] = []
+    /// Anciennes versions de la sauvegarde, de la plus récente à la plus ancienne.
+    var saved: [(id: String, date: String, data: Data)] = []
+    /// L'écriture est faite, mais la réponse se perd.
+    var losesAnswer = false
     /// Appelé avant chaque écriture, pour changer le dépôt entre la lecture et l'envoi.
     var beforeWrite: (() -> Void)?
     private var count = 0
@@ -19,7 +23,9 @@ private final class FakeGitHub: @unchecked Sendable {
         if offline { throw URLError(.notConnectedToInternet) }
         if refused || r.value(forHTTPHeaderField: "Authorization") != "Bearer cle-secrete" { return (Data(), 401) }
         func json(_ o: Any) -> Data { try! JSONSerialization.data(withJSONObject: o) }
-        let path = r.url!.path
+        let path = r.url!.path, isRaw = r.value(forHTTPHeaderField: "Accept")!.contains("raw")
+        if path.hasSuffix("/commits") { return (json(saved.map { ["sha": $0.id, "commit": ["committer": ["date": $0.date]]] }), files.isEmpty ? 409 : 200) }
+        if let ref = r.url!.query?.components(separatedBy: "ref=").last { return saved.first { $0.id == ref }.map { ($0.data, 200) } ?? (Data(), 404) }
         guard let range = path.range(of: "/contents/") else { return (json(["private": isPrivate, "full_name": fullName, "permissions": ["push": push]]), 200) }
         let name = String(path[range.upperBound...])
         if r.httpMethod == "PUT" {
@@ -29,9 +35,14 @@ private final class FakeGitHub: @unchecked Sendable {
             if let old = files[name] { guard sha == "\(old.1)" else { return (Data(), sha == nil ? 422 : 409) } }
             count += 1
             files[name] = (Data(base64Encoded: body["content"] as! String)!, count)
+            if name == RepoBackup.path { saved.insert((String(format: "%040x", count), "2026-12-\(String(format: "%02d", min(28, 10 + saved.count / 2)))T10:00:00Z", files[name]!.0), at: 0) }
+            if losesAnswer { losesAnswer = false; throw URLError(.networkConnectionLost) }
             return (json(["content": ["sha": "\(count)"]]), 201)
         }
         guard let f = files[name] else { return files.isEmpty ? (json(["message": "This repository is empty."]), emptyCode) : (Data(), 404) }
+        if isRaw { return (f.0, 200) }
+        // Comme GitHub, au-delà de 1 Mo
+        if f.0.count > 1_000_000 { return (json(["content": "", "encoding": "none", "sha": "\(f.1)"]), 200) }
         return (json(["content": f.0.base64EncodedString(options: .lineLength64Characters), "encoding": "base64", "sha": "\(f.1)"]), 200)
     }
     var emptyCode = 404
@@ -327,6 +338,119 @@ final class ClaudeTests: XCTestCase {
             XCTAssertNotEqual(bad, text)
             XCTAssertThrowsError(try Backup.read(Data(bad.utf8)))
         }
+    }
+
+    // MARK: Sauvegarde dans le dépôt
+
+    private var journal = Journal(today: "2026-12-29")
+    private var backups: RepoBackup { RepoBackup(client: RepoClient(repo: "bob/essai", key: "cle-secrete", fetch: { [hub] in try hub.answer($0) })) }
+
+    private func backUp(_ date: TimeInterval = 0) async throws {
+        var b = state.backup
+        defer { state.backup = b }
+        try await backups.send(Backup(date: start.addingTimeInterval(date), journal: journal, library: library), &b)
+    }
+
+    func testSauvegardeAutomatique() async throws {
+        library.deletedHevy = Set((0..<30).map { "h\($0)" })
+        journal.setSteps(enabled: true)
+        try await backUp()
+        XCTAssertEqual(hub.writes, [RepoBackup.path])
+        XCTAssertEqual(try Backup.read(hub.files[RepoBackup.path]!.0).bibliotheque, library)
+        XCTAssertFalse(hub.text(RepoBackup.path).contains("cle-secrete"))
+        // Même contenu : aucun appel, même avec une autre date et un ensemble dans un autre ordre
+        hub.log = []
+        library.deletedHevy = Set(library.deletedHevy.shuffled())
+        try await backUp(60)
+        XCTAssertEqual(hub.log.count, 0)
+        // Un changement part, et le dépôt garde l'ancienne
+        library.routines[0].name = "Dos"
+        try await backUp(120)
+        XCTAssertEqual(hub.saved.count, 2)
+        XCTAssertEqual(state.backup.date, start.addingTimeInterval(120))
+        // Coupée
+        state.backup.isOff = true; library.routines[0].name = "Bras"; hub.log = []
+        try await backUp()
+        XCTAssertEqual(hub.log.count, 0)
+        XCTAssertEqual(try JSONDecoder().decode(RepoState.self, from: JSONEncoder().encode(state)), state)
+    }
+
+    func testSauvegardeHorsLigneEtDepotPublic() async throws {
+        hub.offline = true
+        do { try await backUp(); XCTFail("hors ligne") } catch { XCTAssertEqual(error as? RepoError, .offline) }
+        XCTAssertNotNil(state.backup.trying, "à rattraper")
+        hub.offline = false; hub.isPrivate = false; hub.log = []
+        do { try await backUp(); XCTFail("public") } catch { XCTAssertEqual(error as? RepoError, .isPublic) }
+        XCTAssertEqual(hub.log.count, 1)
+        hub.isPrivate = true
+        // Réponse perdue : la sauvegarde est reconnue, même si l'app a changé depuis
+        hub.losesAnswer = true
+        do { try await backUp(); XCTFail("réponse perdue") } catch {}
+        library.routines[0].name = "Dos"
+        try await backUp()
+        XCTAssertFalse(state.backup.waits)
+        XCTAssertTrue(hub.text(RepoBackup.path).contains("Dos"))
+        XCTAssertNil(state.backup.trying)
+    }
+
+    func testUneBonneSauvegardeNEstJamaisEcrasee() async throws {
+        try await backUp()
+        let good = hub.text(RepoBackup.path), full = library, known = state
+        // App neuve
+        state = RepoState(); state.connect("bob/essai"); library = GymLibrary()
+        for _ in 0..<2 { try await backUp(); XCTAssertTrue(state.backup.waits); XCTAssertEqual(hub.text(RepoBackup.path), good) }
+        // App vidée, avec un état encore là
+        state = known
+        try await backUp()
+        XCTAssertTrue(state.backup.waits)
+        XCTAssertEqual(hub.text(RepoBackup.path), good)
+        // Restaurée : la même sauvegarde n'est pas renvoyée, puis la suite part
+        let v = try await backups.versions()
+        library = try await backups.read(v[0]).bibliotheque
+        XCTAssertEqual(library, full)
+        state.backup.mayReplace = true
+        try await backUp()
+        XCTAssertEqual(hub.saved.count, 1)
+        XCTAssertFalse(state.backup.waits)
+        library.routines[0].name = "Dos"
+        try await backUp()
+        XCTAssertEqual(hub.saved.count, 2)
+        // Changée par quelqu'un d'autre
+        hub.put(RepoBackup.path, good)
+        library.routines[0].name = "Bras"
+        try await backUp()
+        XCTAssertTrue(state.backup.waits)
+        XCTAssertEqual(hub.text(RepoBackup.path), good)
+        // Réponse : remplacer
+        state.backup.mayReplace = true
+        try await backUp()
+        XCTAssertTrue(hub.text(RepoBackup.path).contains("Bras"))
+        XCTAssertFalse(state.backup.mayReplace || state.backup.waits)
+    }
+
+    func testGrosseSauvegarde() async throws {
+        library.workouts = (0..<2500).map { workout("w\($0)", start.addingTimeInterval(Double(-$0) * 86400)) }
+        try await backUp()
+        XCTAssertGreaterThan(hub.files[RepoBackup.path]!.0.count, 1_000_000)
+        // Lecture par le contenu brut, puis reconnue comme identique
+        state = RepoState(); state.connect("bob/essai")
+        try await backUp()
+        XCTAssertFalse(state.backup.waits)
+        XCTAssertEqual(hub.saved.count, 1)
+        let all = try await backups.versions()
+        let read = try await backups.read(all[0])
+        XCTAssertEqual(read.bibliotheque.workouts.count, 2500)
+    }
+
+    func testVersionsEtFichierAbime() async throws {
+        let none = try await backups.versions()
+        XCTAssertEqual(none, [])
+        for i in 0..<9 { library.routines[0].name = "Nom \(i)"; try await backUp() }
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        let v = try await backups.versions(utc)
+        XCTAssertEqual(v.count, 6, "les trois dernières, puis une par jour")
+        hub.saved[0].data = hub.saved[0].data.prefix(500)
+        do { _ = try await backups.read(v[0]); XCTFail("abîmée") } catch { XCTAssertTrue(error is FormatError) }
     }
 
     // MARK: Santé

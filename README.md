@@ -74,6 +74,8 @@ Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une f
 
 « Sauvegarde » exporte ou restaure tout dans un seul fichier, sans aucune clé. Le fichier est vérifié en entier avant de remplacer quoi que ce soit, et la dernière restauration peut s'annuler.
 
+Quand le lien Claude est branché, la même sauvegarde part toute seule dans le dépôt privé (`sauvegarde/baleze.json`) quand on quitte l'app, si quelque chose a changé. L'historique du dépôt garde les anciennes, et « Restaurer depuis GitHub » les relit. Une app neuve ou vidée ne remplace jamais la sauvegarde du dépôt sans demander.
+
 « Séances dans Santé » (variante Santé, éteint au départ) y écrit les séances faites dans Balèze, jamais celles reprises de Hevy. Une séance modifiée ou supprimée l'est aussi dans Santé.
 
 À partir d'iOS 16.1, la série et le repos en cours s'affichent sur l'écran verrouillé (extension `EcranVerrouille`).
@@ -120,7 +122,7 @@ Ce sont des repères affichés à part : la moyenne des 30 jours n'entre pas dan
 - `MacroTracker/App` : écrans, enregistrement, pas. `Seances` contient l'onglet Séances.
 - `MacroTracker/Core/Gym` : séances, reprise de Hevy et calculs par muscle.
 - Essayer l'onglet Séances sans compte Hevy, dans le simulateur : arguments `-hevy-essai`, avec `-hevy-neuf` pour repartir de zéro `-hevy-panne` pour une reprise interrompue ou `-sans-internet`. Les données d'essai sont dans un fichier séparé.
-- Essayer le lien Claude sans GitHub : avec `-hevy-essai`, dépôt `essai/prive` et clé `essai`. `-github-claude` simule un changement de Claude, `-github-invalide` un fichier coupé.
+- Essayer le lien Claude sans GitHub : avec `-hevy-essai`, dépôt `essai/prive` et clé `essai`. `-github-claude` simule un changement de Claude, `-github-invalide` un fichier coupé, `-hevy-neuf -github-garde` une app neuve face à un dépôt déjà rempli.
 - `UITests` : parcours dans le simulateur, à lancer sur le Mac.
 - À chaque version installée, mettre à jour la date de `MacroTracker/App/AppInfo.swift`. Le numéro de version ne change que sur demande.
 - `archives/kalo-1.6` : copie de l'app avant son changement de nom (Kalo 1.6), à ne pas modifier.

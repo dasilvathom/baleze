@@ -55,14 +55,14 @@ struct RepoClient {
         return t
     }
 
-    private func call(_ path: String, method: String = "GET", body: Data? = nil) async throws -> (Data, Int) {
+    private func call(_ path: String, method: String = "GET", body: Data? = nil, accept: String = "application/vnd.github+json") async throws -> (Data, Int) {
         var r = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)\(path)")!)
         r.httpMethod = method
         r.httpBody = body
-        r.timeoutInterval = 20
+        r.timeoutInterval = body.map { $0.count > 500_000 } ?? false ? 60 : 20
         r.cachePolicy = .reloadIgnoringLocalCacheData
         r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        r.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        r.setValue(accept, forHTTPHeaderField: "Accept")
         r.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         do { return try await fetch(r) } catch { throw RepoError.offline }
     }
@@ -103,9 +103,52 @@ struct RepoClient {
         case 403: throw RepoError.readOnly
         default: throw RepoError.status(code)
         }
+        // Au-delà de 1 Mo, GitHub ne donne que l'identifiant : le contenu se demande à part
+        if let c = try? JSONDecoder().decode(Content.self, from: data), c.encoding == "none" { return File(data: try await raw(path), sha: c.sha) }
         guard let c = try? JSONDecoder().decode(Content.self, from: data), c.encoding == "base64", let text = c.content,
               let file = Data(base64Encoded: text, options: .ignoreUnknownCharacters) else { throw RepoError.unreadable }
         return File(data: file, sha: c.sha)
+    }
+
+    /// Contenu brut, jusqu'à 100 Mo. `version` : tel qu'il était à cet enregistrement.
+    func raw(_ path: String, version: String? = nil) async throws -> Data {
+        let (data, code) = try await call("/contents/\(path)" + (version.map { "?ref=\($0)" } ?? ""), accept: "application/vnd.github.raw+json")
+        switch code {
+        case 200: return data
+        case 401: throw RepoError.refusedKey
+        case 403: throw RepoError.readOnly
+        default: throw RepoError.status(code)
+        }
+    }
+
+    /// Un enregistrement d'un fichier dans l'historique du dépôt.
+    struct Version: Equatable, Identifiable {
+        var id: String
+        var date: Date
+    }
+
+    /// Du plus récent au plus ancien, 100 au plus.
+    func versions(_ path: String) async throws -> [Version] {
+        struct Commit: Decodable {
+            struct Info: Decodable { struct Person: Decodable { let date: String }; let committer: Person }
+            let sha: String
+            let commit: Info
+        }
+        let (data, code) = try await call("/commits?path=\(path)&per_page=100")
+        switch code {
+        case 200: break
+        case 404, 409: return []
+        case 401: throw RepoError.refusedKey
+        case 403: throw RepoError.readOnly
+        default: throw RepoError.status(code)
+        }
+        guard let list = try? JSONDecoder().decode([Commit].self, from: data) else { throw RepoError.unreadable }
+        let iso = ISO8601DateFormatter()
+        return list.compactMap { c in
+            // L'identifiant repart dans une adresse
+            guard !c.sha.isEmpty, c.sha.allSatisfy({ $0.isHexDigit }) else { return nil }
+            return iso.date(from: c.commit.committer.date).map { Version(id: c.sha, date: $0) }
+        }
     }
 
     /// Écrit un fichier, seulement si le dépôt en est toujours à `sha`. nil si quelqu'un l'a changé entre-temps.
@@ -144,6 +187,7 @@ struct RepoState: Codable, Equatable {
     /// Routines changées des deux côtés, en attente d'une réponse.
     var conflicts: [String] = []
     var lastDone: Date?
+    var backup = BackupState()
 
     init() {}
 
@@ -151,11 +195,12 @@ struct RepoState: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         repo = c.read(.repo); base = c.read(.base); sent = c.read(.sent) ?? [:]
         versions = c.readList(.versions); conflicts = c.readList(.conflicts); lastDone = c.read(.lastDone)
+        backup = c.read(.backup) ?? BackupState()
     }
 
     /// Un autre dépôt repart de zéro, mais les versions gardées restent.
     mutating func connect(_ name: String) {
-        if repo?.lowercased() != name.lowercased() { base = nil; sent = [:]; conflicts = []; lastDone = nil }
+        if repo?.lowercased() != name.lowercased() { base = nil; sent = [:]; conflicts = []; lastDone = nil; backup = BackupState() }
         repo = name
     }
 

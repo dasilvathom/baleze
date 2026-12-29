@@ -27,10 +27,16 @@ struct ClaudeLinkView: View {
 
     private var form: some View {
         Card(spacing: 10) {
-            field { TextField("compte/depot", text: $repo).keyboardType(.URL).accessibilityLabel("Dépôt GitHub privé") }
-            field { SecureField("Clé GitHub", text: $key) }
+            field { TextField("compte/depot", text: $repo).keyboardType(.URL).textContentType(.URL).accessibilityLabel("Dépôt GitHub privé") }
+            field { SecureField("Clé GitHub", text: $key).textContentType(.oneTimeCode) }
             Button(claude.working ? "Vérification…" : "Connecter") {
-                Task { if await claude.connect(repo: repo, key: key) { key = "" } }
+                // Champ vidé avant de disparaître : sinon iOS propose d'enregistrer la clé ailleurs que dans le trousseau de l'app
+                let typed = key
+                key = ""
+                Task {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    if !(await claude.connect(repo: repo, key: typed)) { key = typed }
+                }
             }
             .buttonStyle(.wide)
             .disabled(claude.working || repo.isEmpty || key.isEmpty)

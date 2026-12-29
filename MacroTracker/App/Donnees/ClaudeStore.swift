@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /// Lien avec le dépôt privé que Claude lit et modifie. Tout le reste de l'app marche sans lui.
 @MainActor
@@ -7,12 +8,14 @@ final class ClaudeStore: ObservableObject {
     @Published private(set) var state = RepoState()
     @Published private(set) var working = false
     @Published private(set) var error: String?
+    @Published private(set) var backupError: String?
     /// Demande quelle version garder.
     @Published var asksConflict = false
 
     private let file: URL
     private let secret: Secret
     private weak var gym: GymStore?
+    private weak var store: Store?
     private var catalog: ExerciseCatalog?
     private var waiting: Task<Void, Never>?
     /// Un changement est arrivé pendant une synchronisation.
@@ -32,8 +35,16 @@ final class ClaudeStore: ObservableObject {
         return error == nil ? "Connecté" : "À vérifier"
     }
 
-    func use(_ gym: GymStore, _ catalog: ExerciseCatalog) {
+    var backupSummary: String {
+        guard linked, !state.backup.isOff else { return "Exporter ou restaurer" }
+        if state.backup.waits { return "Une réponse est attendue" }
+        if backupError != nil { return "À vérifier" }
+        return state.backup.date.map { "GitHub, le \(GymDate.text($0, "dMMMMjjmm"))" } ?? "Exporter ou restaurer"
+    }
+
+    func use(_ gym: GymStore, _ catalog: ExerciseCatalog, _ store: Store) {
         self.gym = gym
+        self.store = store
         self.catalog = catalog
     }
 
@@ -58,6 +69,8 @@ final class ClaudeStore: ObservableObject {
         guard secret.save(key) else { error = "La clé n'a pas pu être rangée dans le trousseau."; return false }
         state.connect(repo)
         save()
+        // La sauvegarde d'abord : une app neuve n'envoie rien avant d'être restaurée
+        await backUp()
         await sync()
         return true
     }
@@ -67,6 +80,7 @@ final class ClaudeStore: ObservableObject {
         secret.delete()
         state.disconnect()
         error = nil
+        backupError = nil
         save()
     }
 
@@ -76,12 +90,90 @@ final class ClaudeStore: ObservableObject {
         waiting?.cancel()
         waiting = Task {
             try? await Task.sleep(nanoseconds: 4_000_000_000)
-            if !Task.isCancelled { await sync() }
+            guard !Task.isCancelled else { return }
+            waiting = nil
+            await sync()
         }
     }
 
+    // MARK: Sauvegarde
+
+    /// À l'ouverture : ce qui n'est pas parti la dernière fois.
+    func open() async {
+        if state.backup.sent == nil || state.backup.trying != nil { await backUp() }
+        await sync()
+    }
+
+    /// En quittant l'app : iOS laisse quelques secondes pour finir l'envoi.
+    func leave() {
+        guard linked else { return }
+        let app = UIApplication.shared
+        var id = UIBackgroundTaskIdentifier.invalid
+        func end() { if id != .invalid { app.endBackgroundTask(id); id = .invalid } }
+        id = app.beginBackgroundTask(withName: "Sauvegarde") { end() }
+        Task {
+            if let w = waiting { w.cancel(); waiting = nil; await sync() }
+            await backUp()
+            end()
+        }
+    }
+
+    func backUp() async {
+        // Une synchronisation en cours change le même état
+        for _ in 0..<100 where working { try? await Task.sleep(nanoseconds: 200_000_000) }
+        guard !working, let repo = state.repo, !state.backup.isOff, let gym, let store, gym.isOpen, gym.importing == nil else { return }
+        guard let key = secret.read() else { backupError = "La clé n'est plus sur cet iPhone. Débranche puis reconnecte le dépôt."; return }
+        working = true
+        var b = state.backup
+        do {
+            try await RepoBackup(client: RepoClient(repo: repo, key: key)).send(Backup(date: Date(), journal: store.journal, library: gym.library), &b) { state.backup = $0; save() }
+            backupError = nil
+        } catch { backupError = error.localizedDescription }
+        working = false
+        guard state.repo == repo else { return }
+        b.isOff = state.backup.isOff
+        state.backup = b
+        save()
+        if again { again = false; syncSoon() }
+    }
+
+    func setBackup(_ on: Bool) {
+        state.backup.isOff = !on
+        backupError = nil
+        save()
+        if on { Task { await backUp() } }
+    }
+
+    /// Remplace la sauvegarde du dépôt par celle de cet iPhone. L'ancienne reste dans l'historique.
+    func replaceBackup() async {
+        state.backup.mayReplace = true
+        save()
+        await backUp()
+        await sync()
+    }
+
+    /// Une restauration annulée ne doit pas partir à la place de la bonne sauvegarde.
+    func forgetReplace() {
+        guard linked else { return }
+        state.backup.mayReplace = false
+        save()
+    }
+
+    func backups() async throws -> [RepoClient.Version] { try await reader().versions() }
+    func backup(_ v: RepoClient.Version) async throws -> Backup { try await reader().read(v) }
+
+    private func reader() throws -> RepoBackup {
+        guard let repo = state.repo, let key = secret.read() else { throw FormatError("La clé n'est plus sur cet iPhone. Débranche puis reconnecte le dépôt.") }
+        return RepoBackup(client: RepoClient(repo: repo, key: key))
+    }
+
+    /// App neuve ou vidée, face à un dépôt plein : ses routines absentes ne sont pas des suppressions.
+    private func isEmptied(_ l: GymLibrary) -> Bool {
+        l.workouts.isEmpty && l.routines.isEmpty && (state.backup.waits || state.backup.size?.workouts ?? 0 > 0)
+    }
+
     func sync(_ choice: ConflictChoice? = nil) async {
-        guard let repo = state.repo, let gym, gym.isOpen, gym.importing == nil else { return }
+        guard let repo = state.repo, let gym, gym.isOpen, gym.importing == nil, !isEmptied(gym.library) else { return }
         guard !working else { again = true; return }
         guard let key = secret.read() else { error = "La clé n'est plus sur cet iPhone. Débranche puis reconnecte le dépôt."; return }
         working = true
@@ -103,6 +195,7 @@ final class ClaudeStore: ObservableObject {
         // Débranché entre-temps : rien à garder
         guard state.repo == repo else { return }
         let isNew = !s.conflicts.isEmpty && s.conflicts != state.conflicts
+        s.backup = state.backup
         state = s
         save()
         if isNew { asksConflict = true }

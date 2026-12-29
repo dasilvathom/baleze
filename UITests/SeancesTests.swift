@@ -669,6 +669,99 @@ final class SeancesTests: XCTestCase {
         wait(app.buttons["Toutes mes séances (34)"])
     }
 
+    private func link() {
+        openLink()
+        let repo = app.textFields["Dépôt GitHub privé"], key = app.secureTextFields["Clé GitHub"]
+        repo.tap(); repo.typeText("essai/prive")
+        key.tap(); key.typeText("essai\n")
+        app.buttons["Connecter"].tap()
+        wait(app.staticTexts["Connecté"])
+        // Le clavier finit de descendre
+        for _ in 0..<5 where app.navigationBars["Lien Claude"].exists { sleep(1); back() }
+        XCTAssertTrue(app.navigationBars["Lien Claude"].waitForNonExistence(timeout: 3))
+    }
+
+    private func restoreLast(_ name: String) {
+        app.buttons["Restaurer depuis GitHub"].tap()
+        let last = button("Mardi").exists ? button("Mardi") : app.buttons.matching(NSPredicate(format: "label CONTAINS 'GitHub' AND label CONTAINS ':'")).firstMatch
+        wait(last)
+        capture(name)
+        last.tap()
+        wait(app.alerts["Tout remplacer ?"])
+        XCTAssertTrue(text("34 séances").exists)
+        app.alerts.buttons["Remplacer"].tap()
+        wait(app.staticTexts["Sauvegarde restaurée."])
+    }
+
+    func testSauvegardeGitHub() {
+        let other = "GitHub contient une autre sauvegarde."
+        takeOver()
+        link()
+        reveal(app.buttons["Sauvegarde"])
+        wait(text("GitHub, le"))
+        app.buttons["Sauvegarde"].tap()
+        let auto = app.switches["Sauvegarde automatique"].firstMatch.exists ? app.switches["Sauvegarde automatique"].firstMatch : app.switches.firstMatch
+        wait(auto)
+        XCTAssertEqual(auto.value as? String, "1")
+        capture("17-sauvegarde-github")
+
+        // App neuve, même dépôt : la bonne sauvegarde n'est pas écrasée
+        relaunch(["-hevy-neuf", "-github-garde"])
+        link()
+        reveal(app.buttons["Sauvegarde"])
+        wait(text("Une réponse est attendue"))
+        capture("18-reponse-attendue")
+        app.buttons["Sauvegarde"].tap()
+        wait(app.staticTexts[other])
+        capture("19-autre-sauvegarde")
+        restoreLast("20-choisir-une-sauvegarde")
+        XCTAssertTrue(app.staticTexts[other].waitForNonExistence(timeout: 10))
+        capture("21-restauree-de-github")
+
+        // Annulée : l'app redevient vide, et ce vide ne part pas sur GitHub
+        app.buttons["Annuler la dernière restauration"].tap()
+        wait(app.alerts["Tout remplacer ?"])
+        XCTAssertTrue(text(": 0 séances").exists)
+        app.alerts.buttons["Remplacer"].tap()
+        wait(app.staticTexts["Sauvegarde restaurée."])
+        capture("22-restauration-annulee")
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        app.activate()
+        sleep(2)
+        wait(app.staticTexts[other])
+        restoreLast("23-encore-la")
+        back()
+        app.buttons["Séances"].tap()
+        wait(app.buttons["Historique"])
+        app.buttons["Historique"].tap()
+        wait(app.buttons["Toutes mes séances (34)"])
+
+        // Un changement part quand on quitte l'app
+        button("Haut du corps").tap()
+        app.buttons["Modifier la séance"].tap()
+        app.buttons["Supprimer"].tap()
+        wait(text("Elle ne comptera plus"))
+        app.buttons["Supprimer"].firstMatch.tap()
+        wait(app.buttons["Toutes mes séances (33)"])
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        app.activate()
+        sleep(2)
+        app.buttons["Réglages"].tap()
+        reveal(app.buttons["Sauvegarde"])
+        app.buttons["Sauvegarde"].tap()
+        app.buttons["Restaurer depuis GitHub"].tap()
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS 'décembre' OR label CONTAINS 'janvier'"))
+        wait(rows.element(boundBy: 1))
+        XCTAssertEqual(rows.count, 2)
+        rows.firstMatch.tap()
+        wait(app.alerts["Tout remplacer ?"])
+        XCTAssertTrue(text("33 séances").exists)
+        app.alerts.buttons["Annuler"].tap()
+        capture("24-deux-sauvegardes")
+    }
+
     func testEcranVerrouille() {
         takeOver()
         app.buttons["Commencer"].tap()

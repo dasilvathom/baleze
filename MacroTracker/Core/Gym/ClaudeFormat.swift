@@ -337,6 +337,7 @@ enum ClaudeText {
     | `routines.json` | l'app et Claude | dossiers et routines |
     | `seances/AAAA-MM.json` | l'app seulement | séances faites, un fichier par mois |
     | `exercices.json` | l'app seulement | exercices utilisables et leurs identifiants |
+    | `sauvegarde/baleze.json` | l'app seulement | sauvegarde de toute l'app |
     | `README.md` | l'app seulement | ce texte |
 
     ## routines.json
@@ -383,6 +384,7 @@ enum ClaudeText {
     3. Un fichier avec une seule erreur est refusé en entier. L'iPhone garde alors ses routines et l'app dit où est l'erreur.
     4. Si la même routine a changé ici et sur l'iPhone, rien n'est remplacé : l'app demande quelle version garder.
     5. L'app lit le fichier à son ouverture. Les changements y apparaissent à ce moment.
+    6. Ne jamais modifier ni supprimer `sauvegarde/baleze.json` : il sert à restaurer l'app. Ses anciennes versions sont dans l'historique du dépôt.
 
     ## seances/AAAA-MM.json
 
