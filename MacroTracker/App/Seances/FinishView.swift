@@ -12,6 +12,8 @@ struct FinishView: View {
     @EnvironmentObject private var liveStore: LiveStore
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var steps: StepsService
+    @EnvironmentObject private var hevy: HevyService
 
     init(live: LiveWorkout, end: Date, back: @escaping () -> Void) {
         self.live = live
@@ -43,7 +45,13 @@ struct FinishView: View {
                     if left > 0 { Note(left > 1 ? "\(left) séries non cochées ne seront pas enregistrées." : "1 série non cochée ne sera pas enregistrée.") }
                 }
                 records
-                if let change { objective(change, isToday: DateKey.from(w.start) == store.journal.date) }
+                if let change {
+                    let s = store.journal.settings
+                    objective(isToday: DateKey.from(w.start) == store.journal.date, s.label(for: change.to), change.targets, s.targets(for: change.to),
+                              "Tu étais en \(s.label(for: change.from)). La séance fait passer la journée en \(s.label(for: change.to)).")
+                } else if let new = auto(w) {
+                    objective(isToday: true, "Auto", store.journal.targets, new.targets, "Cette séance : \((gym.kcal(w, weightKg: store.journal.settings.weightKg) ?? 0).whole) kcal.")
+                }
                 advice
                 routine
                 if failed { Text("La séance n'a pas pu être enregistrée. Vérifie la place libre sur l'iPhone, puis réessaie.").font(.subheadline).foregroundStyle(Theme.bad) }
@@ -117,25 +125,31 @@ struct FinishView: View {
 
     // MARK: Objectifs
 
-    private func objective(_ c: DaySwitch, isToday: Bool) -> some View {
-        let s = store.journal.settings, new = s.targets(for: c.to)
-        return Card(spacing: 10) {
+    /// Objectif Auto avec cette séance, s'il change.
+    private func auto(_ w: Workout) -> AutoDay? {
+        guard store.journal.autoDay != nil, DateKey.from(w.start) == store.journal.date,
+              let new = store.autoDay(steps, hevy, gym, isTraining: false, adding: w.session(gym.exercises)), new.targets.kcal != store.journal.targets.kcal else { return nil }
+        return new
+    }
+
+    private func objective(isToday: Bool, _ name: String, _ old: Macros, _ new: Macros, _ note: String) -> some View {
+        Card(spacing: 10) {
             HStack {
                 CardTitle(isToday ? "Objectifs du jour" : "Objectifs de la veille")
                 Spacer(minLength: 8)
-                StatePill(text: s.label(for: c.to), good: true)
+                StatePill(text: name, good: true)
             }
-            ForEach([MacroKey.kcal, .gluc, .prot] + [.lip, .fibr].filter { c.targets[$0] != new[$0] }) { k in
+            ForEach([MacroKey.kcal, .gluc, .prot] + [.lip, .fibr].filter { old[$0] != new[$0] }) { k in
                 HStack(spacing: 8) {
                     Text(k.name).font(.callout.weight(.semibold))
                     Spacer()
-                    Text(c.targets[k].shown + (k == .kcal ? "" : " g")).font(.figure(.title3)).foregroundStyle(Theme.secondary)
+                    Text(old[k].shown + (k == .kcal ? "" : " g")).font(.figure(.title3)).foregroundStyle(Theme.secondary)
                     Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.secondary).accessibilityLabel("devient")
                     Text(new[k].shown + (k == .kcal ? "" : " g")).font(.figure(.title2))
                 }
                 .accessibilityElement(children: .combine)
             }
-            Note("Tu étais en \(s.label(for: c.from)). La séance fait passer la journée en \(s.label(for: c.to)).")
+            Note(note)
         }
     }
 

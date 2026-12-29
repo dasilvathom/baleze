@@ -27,8 +27,19 @@ final class HevyService: ObservableObject {
     /// Tant que Hevy n'a rien donné, les séances déjà dans Balèze.
     private var recent: [GymSession] { changes.apply(to: loaded ? read : changes.known) }
 
-    var today: [GymSession] {
-        recent.filter { Calendar.current.isDateInToday($0.start) }.sorted { $0.start < $1.start }
+    var today: [GymSession] { Self.today(recent) }
+
+    /// Séances du jour une fois celle-ci enregistrée : elle remplace la même notée dans Hevy.
+    func today(adding s: GymSession) -> [GymSession] {
+        var c = changes
+        c.own.append(s)
+        c.known.append(s)
+        c.native.insert(s.id)
+        return Self.today(c.apply(to: loaded ? read : c.known))
+    }
+
+    private static func today(_ all: [GymSession]) -> [GymSession] {
+        all.filter { Calendar.current.isDateInToday($0.start) }.sorted { $0.start < $1.start }
     }
 
     /// nil si aucune séance n'est connue, ni par Hevy ni par Balèze : « pas de séance » serait faux.

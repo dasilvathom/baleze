@@ -213,7 +213,7 @@ struct RoutineView: View {
                         }
                     }
                     let settings = store.journal.settings
-                    GymRow(name: "Objectif macros ce jour-là", detail: settings.pair(of: store.journal.day).map { settings.label(for: $0.gym) } ?? "Aucun objectif lié",
+                    GymRow(name: "Objectif macros ce jour-là", detail: store.journal.isAuto ? "Auto" : settings.pair(of: store.journal.day).map { settings.label(for: $0.gym) } ?? "Aucun objectif lié",
                            open: openTargets) { EmptyView() }
                 }
                 .padding(.vertical, 6)

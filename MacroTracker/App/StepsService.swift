@@ -30,6 +30,9 @@ final class StepsService: ObservableObject {
     /// Pas des jours passés, sans ceux faits pendant les séances. Un jour absent n'a pas pu être lu.
     @Published private(set) var pastWalk: [String: Int] = [:]
 
+    /// Les jours passés ont été lus, ou n'ont pas pu l'être.
+    @Published private(set) var pastRead = false
+
     /// Pesées des 30 derniers jours trouvées dans Santé. nil tant qu'elles n'ont pas été lues.
     @Published private(set) var weighIns: [WeighIn]?
 
@@ -62,6 +65,9 @@ final class StepsService: ObservableObject {
 
     /// Lit les pas depuis minuit (dont ceux faits pendant les séances), et au passage le poids et la taille.
     func refresh(sessions: [GymSession]) async {
+        #if DEBUG
+        if DemoHevy.hasFood { state = .ready(steps: 4200, source: .health); return }
+        #endif
         if case .ready = state {} else { state = .loading }
         let now = Date()
         let start = Calendar.current.startOfDay(for: now)
@@ -101,6 +107,7 @@ final class StepsService: ObservableObject {
 
     /// Lit les pas de jours passés, dans Santé si elle répond, sinon avec le podomètre.
     func readPast(days: [String], sessions: [GymSession]) async {
+        defer { if !Task.isCancelled { pastRead = true } }
         #if DEBUG
         if DemoHevy.hasFood { pastWalk = DemoHevy.walk; return }
         #endif

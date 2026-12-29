@@ -131,7 +131,7 @@ private struct AnalysisBuilder {
             short.append((6, AnalysisPoint(title: "Ajoute \(Say.whole(fibrTarget - fibr)) g de fibres par jour", text: "\(Say.whole(fibr)) g en moyenne pour un objectif de \(Say.whole(fibrTarget)) g.")))
         }
         let lost = days.filter { k in
-            guard let d = journal.history[k]?.day, let pair = settings.pairs.first(where: { $0.gym == d }), settings.isVisible(pair.rest) else { return false }
+            guard !journal.isAuto, !journal.isAuto(on: k), let d = journal.history[k]?.day, let pair = settings.pairs.first(where: { $0.gym == d }), settings.isVisible(pair.rest) else { return false }
             return !library.workouts.contains { DateKey.from($0.start) == k }
         }
         if !lost.isEmpty, !library.workouts.isEmpty, let d = journal.history[lost[0]]?.day, let pair = settings.pairs.first(where: { $0.gym == d }) {
@@ -176,7 +176,7 @@ private struct AnalysisBuilder {
         let later = pace.average + pace.perWeek * 4
         let projection = "À ce rythme : environ \(Format.value(later)) kg dans 4 semaines."
         if state == .good {
-            medium.append((0, AnalysisPoint(title: "Garde le même objectif de calories", text: projection, state: .good)))
+            medium.append((0, AnalysisPoint(title: journal.isAuto ? "Garde l'objectif Auto" : "Garde le même objectif de calories", text: projection, state: .good)))
             return
         }
         guard let gap else {
@@ -194,11 +194,15 @@ private struct AnalysisBuilder {
         if (toward < low) == isCut {
             let new = target - change
             let basal = DailyEnergy.basal(weightKg: settings.weightKg, heightCm: settings.heightCm, birthYear: settings.birthYear, sex: settings.sex, today: today)
-            if let basal, new >= basal {
+            if journal.isAuto, let basal, new >= basal {
+                medium.append((0, AnalysisPoint(title: "Remplace Auto par un objectif d'environ \(Say.whole(new)) kcal", text: "Auto surestime sans doute ta dépense. À faire si ton poids ne bouge pas plus d'ici deux semaines. \(projection)", state: .watch)))
+            } else if let basal, new >= basal {
                 medium.append((0, AnalysisPoint(title: "Baisse ton objectif d'environ \(Say.whole(change)) kcal", text: "Soit \(Say.whole(new)) par jour, si ton poids ne bouge pas plus d'ici deux semaines. \(projection)", state: .watch)))
             } else {
                 medium.append((0, AnalysisPoint(title: "Marche un peu plus chaque jour", text: "Ton objectif est déjà assez bas : ne le baisse pas plus. \(projection)")))
             }
+        } else if journal.isAuto {
+            medium.append((0, AnalysisPoint(title: "Remplace Auto par un objectif d'environ \(Say.whole(target + change)) kcal", text: "Auto sous-estime sans doute ta dépense. \(projection)", state: .watch)))
         } else {
             medium.append((0, AnalysisPoint(title: "Monte ton objectif d'environ \(Say.whole(change)) kcal", text: "Soit \(Say.whole(target + change)) par jour. \(projection)", state: .watch)))
         }

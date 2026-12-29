@@ -72,6 +72,7 @@ struct RootView: View {
             gymSection = .analysis
             tab = .gym
         }
+        .modifier(AutoFollower())
         .task(id: PastSteps(store.journal, hevy)) {
             await PastSteps(store.journal, hevy).read(steps)
             if !Task.isCancelled { pastRead = true }

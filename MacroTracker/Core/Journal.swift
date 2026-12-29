@@ -84,10 +84,16 @@ struct Journal: Codable, Equatable {
     private(set) var switches: [String: DaySwitch]?
     /// Dernier jour dont l'objectif du matin a été choisi.
     private(set) var started: String?
+    /// Objectif Auto. Facultatif, comme `switches`.
+    private(set) var auto: AutoState?
 
     init(today: String) { date = today }
 
-    var targets: Macros { settings.targets(for: day) }
+    /// Auto choisi. Sans ses mesures, le dernier objectif choisi reste en place.
+    var isAuto: Bool { auto?.isOn == true }
+    /// Calcul du jour, si Auto est choisi et possible.
+    var autoDay: AutoDay? { isAuto ? auto?.days[date] : nil }
+    var targets: Macros { autoDay?.targets ?? settings.targets(for: day) }
     var totals: Macros { foods.reduce(Macros()) { $0 + $1.macros } }
 
     // MARK: Changement de jour
@@ -97,6 +103,10 @@ struct Journal: Codable, Equatable {
     mutating func rollOver(to today: String) -> Bool {
         guard today != date else { return false }
         sync()
+        if var guess = autoDay {
+            guess.isGuess = true
+            auto?.days[today] = guess
+        }
         date = today
         foods = []
         sync()
@@ -108,6 +118,7 @@ struct Journal: Codable, Equatable {
         let start = DateKey.adding(-Self.historyDays, to: date)
         history = history.filter { $0.key >= start && $0.key <= date }
         if let s = switches { switches = s.filter { $0.key >= start && $0.key <= date } }
+        if let a = auto { auto?.days = a.days.filter { $0.key >= start && $0.key <= date } }
     }
 
     // MARK: Journal du jour
@@ -115,9 +126,39 @@ struct Journal: Codable, Equatable {
     /// Choix à la main : une séance supprimée ensuite n'y touche plus.
     mutating func setDay(_ newDay: DayType) {
         day = newDay
+        auto?.isOn = false
+        auto?.days[date] = nil
         switches?[date] = nil
         started = date
         sync()
+    }
+
+    // MARK: Auto
+
+    /// Reste choisi les jours suivants, jusqu'à `setDay`.
+    mutating func setAuto() {
+        auto = AutoState(days: auto?.days ?? [:])
+        switches?[date] = nil
+        started = date
+        sync()
+    }
+
+    /// Nouveau calcul du jour. nil si une mesure manque.
+    mutating func updateAuto(_ new: AutoDay?) {
+        guard isAuto, new?.replaces(auto?.days[date]) ?? true else { return }
+        auto?.days[date] = new
+        sync()
+    }
+
+    /// Fige les jours finis avec leur vraie dépense, et les mesures et la période qu'ils avaient.
+    mutating func settleAuto(walk: [String: Int], sessions: [GymSession]?) {
+        for (key, d) in auto?.days ?? [:] where key < date {
+            guard let steps = walk[key], let walked = StepCalories(steps: steps, weightKg: d.body.kg, heightCm: d.body.cm)?.kcal else { continue }
+            let sport = (sessions ?? []).filter { DateKey.from($0.start) == key }.reduce(0) { $0 + ($1.kcal(weightKg: d.body.kg) ?? 0) }
+            let real = AutoDay(d.body, walk: walked, sport: sport)
+            auto?.days[key] = real
+            history[key]?.targets = real.targets
+        }
     }
 
     mutating func add(name: String, macros: Macros) {
@@ -138,15 +179,18 @@ struct Journal: Codable, Equatable {
     mutating func startDay(planned: Bool) {
         guard started != date else { return }
         started = date
-        if let p = settings.pair(of: day) { day = planned ? p.gym : p.rest }
+        if !isAuto, let p = settings.pair(of: day) { day = planned ? p.gym : p.rest }
         sync()
     }
+
+    /// Ce jour suit Auto : les paires ne s'y appliquent pas.
+    func isAuto(on key: String) -> Bool { key == date ? isAuto : auto?.days[key] != nil }
 
     private func objective(on key: String) -> DayType? { key == date ? day : history[key]?.day }
 
     /// Changement qu'une séance de ce jour ferait. nil si rien ne bouge.
     func change(on key: String) -> DaySwitch? {
-        guard let d = objective(on: key), let p = settings.pair(of: d), p.rest == d else { return nil }
+        guard !isAuto(on: key), let d = objective(on: key), let p = settings.pair(of: d), p.rest == d else { return nil }
         return DaySwitch(from: d, to: p.gym, targets: key == date ? targets : history[key]?.targets ?? settings.targets(for: d))
     }
 
@@ -160,7 +204,7 @@ struct Journal: Codable, Equatable {
     mutating func sessionsGone(on key: String) {
         guard let s = switches?[key] else { return }
         switches?[key] = nil
-        guard objective(on: key) == s.to, !settings.deletedDays.contains(s.from.rawValue) else { return }
+        guard !isAuto(on: key), objective(on: key) == s.to, !settings.deletedDays.contains(s.from.rawValue) else { return }
         put(s.from, s.targets, on: key)
     }
 

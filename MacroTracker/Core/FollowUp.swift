@@ -35,7 +35,7 @@ struct FollowUp: Codable, Equatable {
             if week.contains(key) {
                 let r = journal.history[key].flatMap { $0.foods.isEmpty ? nil : $0 }
                 d.mange = r?.totals
-                d.objectif = r.map { journal.settings.label(for: $0.day) }
+                d.objectif = r.map { journal.auto?.days[key] != nil ? "Auto" : journal.settings.label(for: $0.day) }
                 d.cibles = r?.targets
                 d.exclu = r?.excluded == true ? true : nil
             }

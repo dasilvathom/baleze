@@ -4,6 +4,8 @@ import SwiftUI
 struct HomeView: View {
     let pastRead: Bool
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var steps: StepsService
+    @State private var completing = false
 
     private var journal: Journal { store.journal }
 
@@ -14,6 +16,7 @@ struct HomeView: View {
                     Text("L'enregistrement a échoué. Vérifie l'espace libre sur l'iPhone.").font(.footnote).foregroundStyle(Theme.bad)
                 }
                 ScreenHeader(title: title) { dayPicker }
+                if journal.isAuto { autoDetail }
                 CaloriesPanel(eaten: journal.totals.kcal, target: journal.targets.kcal)
                 gauges
                 BalanceCard(pastRead: pastRead)
@@ -21,6 +24,7 @@ struct HomeView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
         }
+        .sheet(isPresented: $completing) { BodyForm(enablesSteps: !journal.settings.stepsEnabled) }
     }
 
     private var title: String {
@@ -29,10 +33,11 @@ struct HomeView: View {
     }
 
     private var dayPicker: some View {
-        let settings = journal.settings, name = settings.label(for: journal.day)
+        let settings = journal.settings, name = journal.isAuto ? "Auto" : settings.label(for: journal.day)
         return Menu {
-            Picker("Type de jour", selection: Binding(get: { journal.day }, set: { d in store.update { $0.setDay(d) } })) {
-                ForEach(settings.visibleDays) { Text(settings.label(for: $0)).tag($0) }
+            Picker("Type de jour", selection: Binding(get: { journal.isAuto ? nil : journal.day }, set: choose)) {
+                Text("Auto").tag(DayType?.none)
+                ForEach(settings.visibleDays) { Text(settings.label(for: $0)).tag(DayType?.some($0)) }
             }
         } label: {
             HStack(spacing: 6) {
@@ -45,6 +50,44 @@ struct HomeView: View {
             .background(Theme.card, in: Capsule())
         }
         .accessibilityLabel("Type de jour : \(name)")
+    }
+
+    private func choose(_ d: DayType?) {
+        if let d { store.update { $0.setDay(d) }; return }
+        store.update { $0.setAuto() }
+        if !hasAll { completing = true }
+    }
+
+    // MARK: Auto
+
+    /// Mesures et pas demandés par Auto.
+    private var hasAll: Bool { journal.settings.stepsEnabled && AutoBody(journal.settings, today: journal.date) != nil }
+
+    /// D'où vient l'objectif, ou ce qui manque pour le calculer.
+    @ViewBuilder private var autoDetail: some View {
+        if let d = journal.autoDay {
+            let walk = d.walk.rounded(), sport = d.sport.rounded(), spent = d.spent.rounded(), share = Int(((AutoGoal.share(d.body.phase) - 1) * 100).rounded())
+            let least = d.targets.kcal > (d.spent * AutoGoal.share(d.body.phase) / 5).rounded() * 5
+            detail("Dépense prévue \(spent.whole) kcal, \(d.body.phase.label.lowercased()) " + (least ? "au minimum" : "\(share < 0 ? "−" : "+")\(abs(share))\u{00A0}%"),
+                   "Base \((spent - walk - sport).whole), pas \(walk.whole)" + (sport > 0 ? ", séance\(d.isPlanned ? " prévue" : "") \(sport.whole)" : ""))
+        } else if !hasAll {
+            VStack(alignment: .leading, spacing: 4) {
+                detail("Il manque tes mesures ou tes pas", "En attendant : \(journal.settings.label(for: journal.day))")
+                Button("Compléter") { completing = true }.font(.subheadline.weight(.bold)).frame(minHeight: 44).padding(.leading, 4)
+            }
+        } else if case .unavailable = steps.state {
+            detail("Les pas du jour ne sont pas lisibles", "En attendant : \(journal.settings.label(for: journal.day))")
+        }
+    }
+
+    private func detail(_ first: String, _ second: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(first).font(.subheadline.weight(.semibold))
+            Text(second).font(.subheadline).foregroundStyle(Theme.secondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 4)
+        .accessibilityElement(children: .combine)
     }
 
     private var gauges: some View {

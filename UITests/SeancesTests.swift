@@ -665,6 +665,80 @@ final class SeancesTests: XCTestCase {
         }
     }
 
+    private func choose(_ name: String) {
+        button("Type de jour").tap()
+        app.buttons[name].firstMatch.tap()
+    }
+
+    private func goal() -> Int {
+        let v = app.descendants(matching: .any)["Calories"].firstMatch.value as? String ?? ""
+        return Int((v.components(separatedBy: " sur ").last ?? "").filter(\.isNumber)) ?? 0
+    }
+
+    func testObjectifAuto() {
+        takeOver(["-analyse-essai"])
+        app.buttons["Aujourd'hui"].tap()
+        XCTAssertEqual(goal(), 2205)
+        choose("Auto")
+        wait(text("Dépense prévue"))
+        wait(text("sèche −15"))
+        wait(button("Type de jour : Auto"))
+        capture("42-auto-seche")
+        let cut = goal()
+        XCTAssertNotEqual(cut, 2205)
+
+        // Une séance faite monte l'objectif
+        app.buttons["Séances"].tap()
+        app.buttons["Commencer"].tap()
+        wait(app.buttons["Cocher la série 1"])
+        app.buttons["Cocher la série 1"].tap()
+        allowNotifications()
+        app.buttons["Terminer"].tap()
+        wait(app.staticTexts["Séance terminée"])
+        let minutes = app.textFields["Durée en minutes"]
+        minutes.tap()
+        minutes.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "60")
+        app.buttons["OK"].tap()
+        reveal(text("Cette séance : "))
+        capture("43-auto-fin-de-seance")
+        let line = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Calories' AND label CONTAINS 'devient'")).firstMatch.label
+        let shown = Int((line.components(separatedBy: "devient").last ?? "").filter(\.isNumber))
+        XCTAssertFalse(app.buttons["Garder mes objectifs actuels"].exists)
+        reveal(app.buttons["Enregistrer"])
+        app.buttons["Enregistrer"].tap()
+        app.buttons["Aujourd'hui"].tap()
+        wait(text(", séance "))
+        XCTAssertNotEqual(goal(), cut)
+        XCTAssertEqual(goal(), shown, "l'aperçu était juste")
+        capture("44-auto-apres-seance")
+
+        // Reste choisi, et suit la période
+        relaunch(["-analyse-essai"])
+        wait(text("sèche −15"))
+        app.buttons["Réglages"].tap()
+        app.buttons["Prise de masse"].tap()
+        app.buttons["Aujourd'hui"].tap()
+        wait(text("prise de masse +8"))
+        capture("45-auto-prise-de-masse")
+        choose("Sèche sport 2")
+        XCTAssertEqual(goal(), 2205)
+        XCTAssertFalse(text("Dépense prévue").exists)
+    }
+
+    func testAutoSansMesures() {
+        launch(["-hevy-neuf"])
+        app.buttons["Aujourd'hui"].tap()
+        let before = goal()
+        choose("Auto")
+        wait(app.staticTexts["Mes mesures"])
+        app.buttons["Annuler"].firstMatch.tap()
+        wait(text("Il manque tes mesures"))
+        XCTAssertEqual(goal(), before)
+        capture("46-auto-sans-mesures")
+        app.buttons["Compléter"].tap()
+        wait(app.staticTexts["Mes mesures"])
+    }
+
     private func link(_ more: [String]) {
         takeOver(["-analyse-essai"] + more)
         openLink()

@@ -56,6 +56,7 @@ L'onglet Séances a trois parties :
 - Historique : toutes les séances, à modifier ou supprimer, et les séries par muscle de la semaine.
 - Exercices : ceux que tu as faits d'abord, puis toute la liste, avec recherche et filtres.
 - Records : le record principal de chaque exercice, du plus récent au plus ancien, avec recherche et filtres. Le détail est sur la fiche.
+- Objectif « Auto » (accueil, choix du jour) : calories calculées d'après la dépense prévue du jour (base assise, pas faits et pas habituels du reste de la journée, séance faite ou prévue), moins 15 % en sèche, plus 8 % en prise de masse, jamais sous le métabolisme de base. Un jour fini garde l'objectif de sa vraie dépense. Les paires d'objectifs ne s'appliquent pas. Règle et constantes : `Core/AutoGoal.swift`.
 - Analyse : la situation actuelle, quoi faire cette semaine et sur 4 à 8 semaines. Tout est calculé sur l'iPhone à partir des repas, des pesées, des pas et des séances. Aujourd'hui n'est jamais jugé. Un total par jour est gardé 180 jours (`suivi.json`), à part du journal.
 
 « Commencer » lance une routine, « Séance libre » une séance vide, « Refaire cette séance » une séance passée. La séance en cours est écrite à chaque changement dans son propre fichier et revient telle quelle si l'app est fermée. Le repos suit l'heure de fin, avec une notification quand l'app n'est pas à l'écran.
