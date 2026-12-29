@@ -92,6 +92,14 @@ struct ExerciseRecord: Equatable, Identifiable {
     var id: String { metric.rawValue }
 }
 
+/// Records d'un exercice, le principal en premier.
+struct ExerciseBests: Equatable, Identifiable {
+    let exercise: Exercise
+    let records: [ExerciseRecord]
+    var main: ExerciseRecord { records[0] }
+    var id: String { exercise.id }
+}
+
 struct RepRecord: Equatable, Identifiable {
     let reps: Int
     let kg: Double
@@ -166,6 +174,28 @@ extension GymLibrary {
                 return (m.lowerIsBetter ? p.value < best.value : p.value > best.value) ? p : best
             }.map { ExerciseRecord(metric: m, value: $0.value, date: $0.date) }
         }
+    }
+
+    /// Tous les exercices qui ont un record, du record principal le plus récent au plus ancien.
+    /// Les séances sont d'abord triées par exercice, puis `records` fait le même calcul que la fiche.
+    func allRecords() -> [ExerciseBests] {
+        var by: [String: [Workout]] = [:]
+        for w in workouts {
+            for (id, entries) in Dictionary(grouping: w.entries, by: \.exerciseID) {
+                var one = w
+                one.entries = entries
+                by[id, default: []].append(one)
+            }
+        }
+        return exercises.compactMap { e -> ExerciseBests? in
+            guard let mine = by[e.id] else { return nil }
+            var l = GymLibrary()
+            l.settings = settings
+            l.workouts = mine
+            let found = l.records(e.id, e.tracking)
+            return found.isEmpty ? nil : ExerciseBests(exercise: e, records: found)
+        }
+        .sorted { $0.main.date == $1.main.date ? $0.exercise.name.localizedStandardCompare($1.exercise.name) == .orderedAscending : $0.main.date > $1.main.date }
     }
 
     /// Poids le plus lourd pour chaque nombre de reps. Un poids déjà battu avec plus de reps n'y est pas.

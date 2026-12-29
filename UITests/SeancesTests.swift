@@ -610,6 +610,55 @@ final class SeancesTests: XCTestCase {
         wait(app.buttons["Séances"])
     }
 
+    func testRecords() {
+        launch(["-hevy-neuf", "-seances-130"])
+        app.buttons["Records"].tap()
+        wait(app.staticTexts["Aucun record."])
+        capture("27-records-vide")
+        app.buttons["Routines"].tap()
+        app.buttons["Reprendre mes séances et routines"].tap()
+        wait(button("Prochaine séance"), 15)
+        app.buttons["Records"].tap()
+        wait(app.staticTexts["Records"])
+        wait(button("Relevé de bassin"))
+        capture("28-records")
+
+        // La même valeur sur la fiche
+        let row = button("Relevé de bassin").label
+        app.buttons["Dos"].swipeLeft()
+        app.buttons["Jambes"].tap()
+        wait(button("Relevé de bassin"))
+        XCTAssertFalse(button("Développé couché").exists)
+        button("Relevé de bassin").tap()
+        reveal(app.staticTexts["Records par reps"])
+        let same = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Poids maximum, '")).firstMatch
+        XCTAssertTrue(same.exists)
+        XCTAssertEqual(same.label.components(separatedBy: ", ").last, row.components(separatedBy: ", ").last)
+        capture("29-record-fiche")
+        back()
+
+        app.buttons["Jambes"].swipeRight()
+        app.buttons["Tous"].tap()
+        app.textFields["Chercher un exercice"].tap()
+        app.textFields["Chercher un exercice"].typeText("zzz")
+        wait(app.staticTexts["Aucun record."])
+        app.buttons["Effacer la recherche"].tap()
+        wait(button("Relevé de bassin"))
+    }
+
+    func testRecordsGrandTexte() {
+        for (name, size) in [("normal", "L"), ("grand", "XXXL"), ("tres-grand", "AccessibilityXXXL")] {
+            launch(["-hevy-neuf", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            for s in ["Routines", "Historique", "Exercices", "Records"] {
+                let b = app.buttons[s]
+                wait(b)
+                XCTAssertTrue(app.frame.contains(b.frame), "\(s) dépasse en \(name)")
+            }
+            app.buttons["Records"].tap()
+            capture("30-selecteur-\(name)")
+        }
+    }
+
     func testLienClaude() {
         takeOver()
         openLink()

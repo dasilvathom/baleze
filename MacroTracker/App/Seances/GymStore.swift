@@ -23,6 +23,7 @@ final class GymStore: ObservableObject {
     private var saving: Task<Void, Never>?
     private var dirty = false
     private var bests: [String: ExerciseBest] = [:]
+    private var allRecords: [ExerciseBests]?
 
     init(file: GymFile = .standard) {
         self.file = file
@@ -40,6 +41,7 @@ final class GymStore: ObservableObject {
         exercises = Dictionary(new.exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         lastTimes = new.lastTimes
         bests = [:]
+        allRecords = nil
         library = new
         let c = new.sessionChanges
         if c != changes { changes = c }
@@ -110,6 +112,14 @@ final class GymStore: ObservableObject {
         let b = library.best(of: exerciseID, exercises[exerciseID]?.tracking ?? .weightReps)
         bests[exerciseID] = b
         return b
+    }
+
+    /// Calculés à la première demande après un changement, pas à chaque affichage.
+    var records: [ExerciseBests] {
+        if let r = allRecords { return r }
+        let r = library.allRecords()
+        allRecords = r
+        return r
     }
 
     func kcal(_ w: Workout, weightKg: Double?) -> Double? { w.session(exercises).kcal(weightKg: weightKg) }

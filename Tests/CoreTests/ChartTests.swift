@@ -59,6 +59,41 @@ final class ChartTests: XCTestCase {
         XCTAssertTrue(l.records("b", .weightReps).isEmpty)
     }
 
+    func testTousLesRecords() {
+        func types(_ date: String, _ sets: [(String, LoggedSet)]) -> Workout {
+            Workout(name: date, start: day(date), end: day(date).addingTimeInterval(3600), entries: sets.map { ExerciseEntry(exerciseID: $0.0, sets: [$0.1]) })
+        }
+        var l = library([
+            types("2026-01-05 18:00", [("a", set(100, 10)), ("c", LoggedSet(seconds: 600, meters: 2000)), ("d", set(30, 8)), ("e", set(nil, 12))]),
+            types("2026-01-12 18:00", [("a", set(100, 10)), ("d", set(20, 8)), ("f", LoggedSet(seconds: 90))]),
+            types("2026-01-19 18:00", [("a", set(90, 5)), ("a", set(110, 1)), ("b", set(60, 5, .warmup)), ("g", set(10, 6))]),
+        ])
+        l.exercises += [Exercise(id: "d", name: "d", tracking: .assisted), Exercise(id: "e", name: "e", tracking: .reps), Exercise(id: "f", name: "f", tracking: .duration),
+                        Exercise(id: "g", name: "g", tracking: .weighted), Exercise(id: "h", name: "h")]
+        /// Les deux écrans disent toujours la même chose.
+        func check(_ l: GymLibrary, _ note: String) {
+            let all = l.allRecords()
+            for e in l.exercises { XCTAssertEqual(all.first { $0.id == e.id }?.records ?? [], l.records(e.id, e.tracking), "\(note), \(e.id)") }
+        }
+        check(l, "au départ")
+        XCTAssertEqual(l.allRecords().map(\.id), ["a", "g", "d", "f", "c", "e"], "du plus récent au plus ancien, puis par nom ; ni échauffement seul, ni exercice jamais fait")
+        XCTAssertEqual(l.allRecords().map(\.main.metric), [.weight, .weight, .help, .time, .distance, .reps])
+        XCTAssertEqual(l.allRecords().map(\.main.value), [110, 10, 20, 90, 2000, 12])
+
+        // Séance supprimée : 100 kg faits deux fois, la première date compte
+        l.workouts.removeFirst()
+        check(l, "séance supprimée")
+        XCTAssertEqual(l.allRecords().first { $0.id == "a" }?.main, ExerciseRecord(metric: .weight, value: 100, date: day("2026-01-05 18:00")))
+        XCTAssertFalse(l.allRecords().contains { $0.id == "g" })
+        // Séance modifiée
+        l.workouts[1].entries[0].sets[0].weightKg = 80
+        check(l, "séance modifiée")
+        XCTAssertEqual(l.allRecords().first { $0.id == "a" }?.main.date, day("2026-01-12 18:00"))
+        l.settings.countsWarmup = true
+        check(l, "échauffement compté")
+        XCTAssertTrue(GymLibrary().allRecords().isEmpty)
+    }
+
     func testSemainesDuLundi() {
         // Dimanche 23:30, lundi 00:00, et la nuit du changement d'heure du 29 mars
         let l = library([workout("2026-03-22 23:30", [set(50, 10)]), workout("2026-03-23 00:00", [set(50, 10)]), workout("2026-03-29 23:00", [set(50, 10)]), workout("2026-03-30 00:10", [set(50, 10)])])
@@ -158,7 +193,7 @@ final class ChartTests: XCTestCase {
             list.append(Workout(name: "\(i)", start: date, end: date.addingTimeInterval(3600), entries: (0..<8).map { n in ExerciseEntry(exerciseID: ["a", "b"][n % 2], sets: (0..<4).map { _ in set(50, 10) }) }))
         }
         let l = library(list), t = Date()
-        _ = l.review(now: start.addingTimeInterval(500 * 86400)); _ = l.buckets(.month, count: 12); _ = l.buckets(.week, count: 12); _ = l.records("a", .weightReps); _ = l.repRecords("a")
+        _ = l.review(now: start.addingTimeInterval(500 * 86400)); _ = l.buckets(.month, count: 12); _ = l.buckets(.week, count: 12); _ = l.records("a", .weightReps); _ = l.repRecords("a"); _ = l.allRecords()
         XCTAssertLessThan(Date().timeIntervalSince(t), 0.25)
     }
 }

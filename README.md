@@ -55,6 +55,7 @@ L'onglet Séances a trois parties :
 - Routines : dossiers (fermés au départ, un toucher les ouvre ou les ferme), jour prévu, exercices, séries, poids, fourchette de répétitions, repos, supersets et notes. La carte « Prochaine séance » suit les jours prévus.
 - Historique : toutes les séances, à modifier ou supprimer, et les séries par muscle de la semaine.
 - Exercices : ceux que tu as faits d'abord, puis toute la liste, avec recherche et filtres.
+- Records : le record principal de chaque exercice, du plus récent au plus ancien, avec recherche et filtres. Le détail est sur la fiche.
 
 « Commencer » lance une routine, « Séance libre » une séance vide, « Refaire cette séance » une séance passée. La séance en cours est écrite à chaque changement dans son propre fichier et revient telle quelle si l'app est fermée. Le repos suit l'heure de fin, avec une notification quand l'app n'est pas à l'écran.
 

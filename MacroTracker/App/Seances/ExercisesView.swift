@@ -162,6 +162,37 @@ struct ExercisesView: View {
     }
 }
 
+/// Le record principal de chaque exercice. Le détail est sur sa fiche.
+struct RecordsView: View {
+    @Binding var path: [GymPage]
+    @EnvironmentObject private var gym: GymStore
+    @State private var filter = ExerciseFilter()
+
+    var body: some View {
+        let all = gym.records, list = all.filter { filter.keeps($0.exercise) }
+        if all.isEmpty {
+            Card { Note("Aucun record.") }
+        } else {
+            FilterBar(filter: $filter)
+            Card(spacing: 8) {
+                HStack {
+                    CardTitle("Records")
+                    Spacer()
+                    Text("\(list.count)").font(.subheadline).foregroundStyle(Theme.secondary)
+                }
+                if list.isEmpty { Note("Aucun record.") }
+                LazyVStack(spacing: 8) {
+                    ForEach(list) { b in
+                        GymRow(name: b.exercise.name, detail: "\(b.main.metric.label) · \(GymDate.text(b.main.date, "dMMMyyyy"))", chevron: false, open: { path = [.exercise(b.id)] }) {
+                            Text(b.main.metric.text(b.main.value)).font(.figure(.title3)).lineLimit(1).fixedSize()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct CatalogView: View {
     @Binding var path: [GymPage]
     @State private var filter = ExerciseFilter()

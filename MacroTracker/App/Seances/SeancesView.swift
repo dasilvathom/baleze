@@ -13,7 +13,7 @@ enum GymPage: Hashable {
     case month
 }
 
-enum GymSection: String, CaseIterable { case routines = "Routines", history = "Historique", exercises = "Exercices" }
+enum GymSection: String, CaseIterable { case routines = "Routines", history = "Historique", exercises = "Exercices", records = "Records" }
 
 struct SeancesView: View {
     @Binding var path: [GymPage]
@@ -38,6 +38,7 @@ struct SeancesView: View {
                     case .routines: RoutinesView(path: $path, openSettings: openSettings)
                     case .history: HistoryView(path: $path)
                     case .exercises: ExercisesView(path: $path)
+                    case .records: RecordsView(path: $path)
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
@@ -62,11 +63,27 @@ struct SeancesView: View {
     private struct Known: Equatable { let mine: [String]; let ready: Bool }
 
     private var sections: some View {
+        // Sur un petit iPhone ou en grand texte, les mots passent sur deux lignes plutôt que d'être coupés
+        ViewThatFits(in: .horizontal) {
+            choices(GymSection.allCases, .callout)
+            choices(GymSection.allCases, .subheadline)
+            VStack(spacing: 4) {
+                choices([.routines, .history], .callout)
+                choices([.exercises, .records], .callout)
+            }
+            VStack(spacing: 4) { ForEach(GymSection.allCases, id: \.self) { choices([$0], .callout) } }
+        }
+        .padding(4)
+        .background(Theme.soft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func choices(_ list: [GymSection], _ font: Font) -> some View {
         HStack(spacing: 4) {
-            ForEach(GymSection.allCases, id: \.self) { s in
+            ForEach(list, id: \.self) { s in
                 let on = s == section
                 Button { section = s } label: {
-                    Text(s.rawValue).font(.callout.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(s.rawValue).font(font.weight(.bold)).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 4)
                         .foregroundStyle(on ? Theme.onAction : Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(on ? Theme.action : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -76,8 +93,6 @@ struct SeancesView: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(4)
-        .background(Theme.soft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
 }
