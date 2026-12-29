@@ -6,7 +6,13 @@ final class HevyService: ObservableObject {
     @Published private(set) var connected = HevyKey.read() != nil
     @Published private(set) var loading = false
     @Published private(set) var error: String?
-    @Published private var recent: [GymSession] = []
+    /// Séances telles que Hevy les donne.
+    @Published private var read: [GymSession] = []
+    /// Séances modifiées, créées ou supprimées dans Balèze : elles passent avant celles de Hevy.
+    @Published var changes = SessionChanges()
+    /// Dernière lecture réussie, en entier, pour compléter l'historique.
+    @Published private(set) var workouts: [HevyWorkout] = []
+    @Published private(set) var lastRead: Date?
     private var loaded = false
     /// Type de chaque exercice déjà vu, gardé sur l'iPhone pour ne pas le redemander à chaque fois.
     private var kinds: [String: ExerciseKind] = {
@@ -17,6 +23,8 @@ final class HevyService: ObservableObject {
     private static let kindsKey = "hevyExerciseKinds"
 
     private static let maxPages = 5
+
+    private var recent: [GymSession] { changes.apply(to: read) }
 
     var today: [GymSession] {
         recent.filter { Calendar.current.isDateInToday($0.start) }.sorted { $0.start < $1.start }
@@ -43,7 +51,8 @@ final class HevyService: ObservableObject {
         HevyKey.delete()
         connected = false
         loaded = false
-        recent = []
+        read = []
+        workouts = []
         kinds = [:]
         UserDefaults.standard.removeObject(forKey: Self.kindsKey)
         error = nil
@@ -62,32 +71,35 @@ final class HevyService: ObservableObject {
         do {
             // Hevy donne les séances de la plus récente à la plus ancienne, 10 au plus par page
             let oldest = DateKey.adding(-Activity.days, to: DateKey.from(Date()))
-            var found: [GymSession] = []
+            var found: [GymSession] = [], full: [HevyWorkout] = []
             for number in 1...Self.maxPages {
-                let (data, response) = try await URLSession.shared.data(for: request("workouts", page: number, size: 10, key: key))
-                switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+                let (data, status) = try await HevyClient.network(request("workouts", page: number, size: 10, key: key))
+                switch status {
                 case 200:
                     break
                 case 401, 403:
-                    error = "Hevy refuse cette clé. Vérifie-la, et vérifie que ton abonnement Hevy Pro est actif."
+                    error = HevyError.refusedKey.errorDescription
                     return false
                 case let code:
-                    error = "Hevy ne répond pas correctement (erreur \(code)). Réessaie plus tard."
+                    error = HevyError.status(code).errorDescription
                     return false
                 }
                 let page = try HevyResponse.page(from: data)
                 found += page.sessions
+                full += try JSONDecoder().decode(HevyPage<HevyWorkout>.self, from: data).items
                 if number >= page.pageCount { break }
                 if let last = page.sessions.last, DateKey.from(last.start) < oldest { break }
             }
             await learnKinds(of: found, key: key)
             loaded = true
-            recent = found.map { $0.classified(kinds) }
+            read = found.map { $0.classified(kinds) }
+            workouts = full
+            lastRead = Date()
             return true
         } catch is DecodingError {
-            error = "La réponse de Hevy est illisible."
+            error = HevyError.unreadable.errorDescription
         } catch {
-            self.error = "Connexion à Hevy impossible. Vérifie ta connexion internet."
+            self.error = HevyError.offline.errorDescription
         }
         return false
     }
@@ -99,8 +111,7 @@ final class HevyService: ObservableObject {
         guard !missing.isEmpty else { return }
         var number = 1, pageCount = 1
         repeat {
-            guard let (data, response) = try? await URLSession.shared.data(for: request("exercise_templates", page: number, size: 100, key: key)),
-                  (response as? HTTPURLResponse)?.statusCode == 200,
+            guard let (data, status) = try? await HevyClient.network(request("exercise_templates", page: number, size: 100, key: key)), status == 200,
                   let page = try? HevyResponse.kinds(from: data) else { break }
             for id in missing { if let kind = page.kinds[id] { kinds[id] = kind } }
             missing.subtract(page.kinds.keys)
@@ -113,10 +124,6 @@ final class HevyService: ObservableObject {
     }
 
     private func request(_ path: String, page: Int, size: Int, key: String) -> URLRequest {
-        var request = URLRequest(url: URL(string: "https://api.hevyapp.com/v1/\(path)?page=\(page)&pageSize=\(size)")!)
-        request.setValue(key, forHTTPHeaderField: "api-key")
-        request.timeoutInterval = 15
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        return request
+        HevyClient.request(path, query: "?page=\(page)&pageSize=\(size)", key: key)
     }
 }

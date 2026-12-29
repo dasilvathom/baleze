@@ -72,7 +72,7 @@ enum HevyResponse {
         return (Dictionary(pairs, uniquingKeysWith: { $1 }), page.page_count ?? 1)
     }
 
-    private static func date(_ text: String) -> Date? {
+    static func date(_ text: String) -> Date? {
         let f = ISO8601DateFormatter()
         if let d = f.date(from: text) { return d }
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
