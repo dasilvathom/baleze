@@ -70,6 +70,14 @@ Dans Réglages > Objectifs, deux objectifs se lient, repos et séance. Chaque ma
 
 Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une fois dans « Dépensé » ; si elle est modifiée ou supprimée dans Balèze, « Dépensé » suit.
 
+« Lien Claude » (Réglages) échange les routines avec Claude par un dépôt GitHub privé : l'app lit `routines.json` à son ouverture et envoie les séances, un fichier par mois. Elle refuse un dépôt public. Un fichier avec une erreur est refusé en entier, et une routine changée des deux côtés n'est jamais remplacée sans demander. La clé reste dans le trousseau de l'iPhone. Le format est écrit par l'app dans le README du dépôt privé. Sans ce lien, tout marche pareil.
+
+« Sauvegarde » exporte ou restaure tout dans un seul fichier, sans aucune clé. Le fichier est vérifié en entier avant de remplacer quoi que ce soit, et la dernière restauration peut s'annuler.
+
+« Séances dans Santé » (variante Santé, éteint au départ) y écrit les séances faites dans Balèze, jamais celles reprises de Hevy. Une séance modifiée ou supprimée l'est aussi dans Santé.
+
+À partir d'iOS 16.1, la série et le repos en cours s'affichent sur l'écran verrouillé (extension `EcranVerrouille`).
+
 Les exercices, consignes et images viennent de [RepDB](https://repdb.co) (Exercise data by RepDB). La licence interdit de les republier : l'app les télécharge sur l'iPhone et les garde pour marcher sans internet. Les traductions sont dans `MacroTracker/Prive/exercices-fr.json`, ignoré par git : ne jamais l'ajouter, ce dépôt est public. L'app en garde une copie sur l'iPhone, donc une version compilée sans ce fichier conserve le français.
 
 ## Dépense calorique (TDEE)
@@ -112,6 +120,7 @@ Ce sont des repères affichés à part : la moyenne des 30 jours n'entre pas dan
 - `MacroTracker/App` : écrans, enregistrement, pas. `Seances` contient l'onglet Séances.
 - `MacroTracker/Core/Gym` : séances, reprise de Hevy et calculs par muscle.
 - Essayer l'onglet Séances sans compte Hevy, dans le simulateur : arguments `-hevy-essai`, avec `-hevy-neuf` pour repartir de zéro `-hevy-panne` pour une reprise interrompue ou `-sans-internet`. Les données d'essai sont dans un fichier séparé.
+- Essayer le lien Claude sans GitHub : avec `-hevy-essai`, dépôt `essai/prive` et clé `essai`. `-github-claude` simule un changement de Claude, `-github-invalide` un fichier coupé.
 - `UITests` : parcours dans le simulateur, à lancer sur le Mac.
 - À chaque version installée, mettre à jour la date de `MacroTracker/App/AppInfo.swift`. Le numéro de version ne change que sur demande.
 - `archives/kalo-1.6` : copie de l'app avant son changement de nom (Kalo 1.6), à ne pas modifier.
