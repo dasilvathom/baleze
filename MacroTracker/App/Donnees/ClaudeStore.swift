@@ -36,10 +36,10 @@ final class ClaudeStore: ObservableObject {
     }
 
     var backupSummary: String {
-        guard linked, !state.backup.isOff else { return "Exporter ou restaurer" }
+        if state.backup.isOff { return "Coupée" }
         if state.backup.waits { return "Une réponse est attendue" }
         if backupError != nil { return "À vérifier" }
-        return state.backup.date.map { "GitHub, le \(GymDate.text($0, "dMMMMjjmm"))" } ?? "Exporter ou restaurer"
+        return state.backup.date.map { "GitHub, le \(GymDate.text($0, "dMMMMjjmm"))" } ?? "Pas encore faite"
     }
 
     func use(_ gym: GymStore, _ catalog: ExerciseCatalog, _ store: Store) {

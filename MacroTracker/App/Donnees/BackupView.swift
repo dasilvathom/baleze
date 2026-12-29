@@ -1,7 +1,6 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// Écrit et relit les fichiers de sauvegarde.
+/// Restaure une sauvegarde, et garde de quoi l'annuler.
 @MainActor
 enum BackupFiles {
     /// État d'avant la dernière restauration.
@@ -12,16 +11,8 @@ enum BackupFiles {
         return URL.applicationSupportDirectory.appendingPathComponent("avant-restauration.json")
     }
 
-    static func export(_ store: Store, _ gym: GymStore) throws -> URL {
-        let now = Date(), url = URL.temporaryDirectory.appendingPathComponent("Baleze-\(DateKey.from(now)).json")
-        try Backup(date: now, journal: store.journal, library: gym.library).data.write(to: url, options: .atomic)
-        return url
-    }
-
-    static func open(_ url: URL) throws -> Backup {
-        let allowed = url.startAccessingSecurityScopedResource()
-        defer { if allowed { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { throw FormatError("Ce fichier n'a pas pu être ouvert.") }
+    static func openPrevious() throws -> Backup {
+        guard let data = try? Data(contentsOf: previous) else { throw FormatError("Ce fichier n'a pas pu être ouvert.") }
         return try Backup.read(data)
     }
 
@@ -48,19 +39,14 @@ struct BackupView: View {
     @State private var loading = false
     @State private var fromGitHub = false
     @State private var confirmReplace = false
-    @State private var shared: Shared?
-    @State private var picking = false
     @State private var found: Backup?
     @State private var message: (text: String, good: Bool)?
     @State private var hasPrevious = FileManager.default.fileExists(atPath: BackupFiles.previous.path)
 
-    private struct Shared: Identifiable { let url: URL; var id: URL { url } }
-
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                if claude.linked { gitHub }
-                files
+                gitHub
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
         }
@@ -68,8 +54,6 @@ struct BackupView: View {
         .navigationTitle("Sauvegarde").navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .foregroundStyle(Theme.ink)
-        .sheet(item: $shared) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { if case .success(let url) = $0 { load(url) } }
         .confirmationDialog("Remplacer la sauvegarde de GitHub par celle de cet iPhone ? L'ancienne restera dans la liste.", isPresented: $confirmReplace, titleVisibility: .visible) {
             Button("Remplacer", role: .destructive) { Task { await claude.replaceBackup() } }
         }
@@ -110,6 +94,8 @@ struct BackupView: View {
                     }) {}
                 }
             }
+            if hasPrevious { Button("Annuler la dernière restauration") { if ready { undo() } }.buttonStyle(.wideSoft).disabled(loading) }
+            if let message { Text(message.text).font(.subheadline).foregroundStyle(message.good ? Theme.good : Theme.bad).fixedSize(horizontal: false, vertical: true) }
         }
     }
 
@@ -121,27 +107,14 @@ struct BackupView: View {
         }
     }
 
-    private var files: some View {
-        Card(spacing: 10) {
-            Button("Exporter") {
-                do { shared = Shared(url: try BackupFiles.export(store, gym)) } catch { message = ("La sauvegarde n'a pas pu être créée.", false) }
-            }
-            .buttonStyle(.wide)
-            .disabled(!gym.isOpen)
-            Button("Restaurer un fichier") { if ready { picking = true } }.buttonStyle(.wideSoft)
-            if hasPrevious { Button("Annuler la dernière restauration") { if ready { load(BackupFiles.previous) } }.buttonStyle(.wideSoft) }
-            if let message { Text(message.text).font(.subheadline).foregroundStyle(message.good ? Theme.good : Theme.bad).fixedSize(horizontal: false, vertical: true) }
-        }
-    }
-
     /// Une séance en cours s'appuie sur les routines qui seraient remplacées.
     private var ready: Bool {
         message = live.live == nil ? nil : ("Termine d'abord ta séance en cours.", false)
         return live.live == nil
     }
 
-    private func load(_ url: URL) {
-        do { found = try BackupFiles.open(url); fromGitHub = false } catch { message = (error.localizedDescription, false) }
+    private func undo() {
+        do { found = try BackupFiles.openPrevious(); fromGitHub = false } catch { message = (error.localizedDescription, false) }
     }
 
     private func restore(_ b: Backup) {
@@ -153,10 +126,4 @@ struct BackupView: View {
         } catch { message = (error.localizedDescription, false) }
         hasPrevious = FileManager.default.fileExists(atPath: BackupFiles.previous.path)
     }
-}
-
-private struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
-    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
-    func updateUIViewController(_ c: UIActivityViewController, context: Context) {}
 }

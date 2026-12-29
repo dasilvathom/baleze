@@ -618,57 +618,6 @@ final class SeancesTests: XCTestCase {
         wait(text("bis"))
     }
 
-    func testSauvegarde() {
-        takeOver()
-        app.buttons["Réglages"].tap()
-        reveal(app.buttons["Sauvegarde"])
-        capture("08-reglages")
-        app.buttons["Sauvegarde"].tap()
-        wait(app.buttons["Exporter"])
-        capture("09-sauvegarde")
-        app.buttons["Exporter"].tap()
-        let save = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Enregistrer dans Fichiers'")).firstMatch
-        wait(save, 15)
-        // La feuille finit de monter
-        sleep(2)
-        capture("10-partage")
-        save.tap()
-        let done = app.buttons["Enregistrer"].firstMatch
-        wait(done, 15)
-        done.tap()
-        if app.buttons["Remplacer"].firstMatch.waitForExistence(timeout: 3) { app.buttons["Remplacer"].firstMatch.tap() }
-        wait(app.buttons["Restaurer un fichier"], 10)
-
-        // Une séance supprimée revient avec la sauvegarde
-        back()
-        app.buttons["Séances"].tap()
-        app.buttons["Historique"].tap()
-        button("Haut du corps").tap()
-        app.buttons["Modifier la séance"].tap()
-        app.buttons["Supprimer"].tap()
-        wait(text("Elle ne comptera plus"))
-        app.buttons["Supprimer"].firstMatch.tap()
-        wait(app.buttons["Toutes mes séances (33)"])
-        app.buttons["Réglages"].tap()
-        reveal(app.buttons["Sauvegarde"])
-        app.buttons["Sauvegarde"].tap()
-        app.buttons["Restaurer un fichier"].tap()
-        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Baleze-'")).firstMatch
-        wait(file, 15)
-        file.tap()
-        if app.buttons["Ouvrir"].waitForExistence(timeout: 2) { app.buttons["Ouvrir"].tap() }
-        wait(app.alerts["Tout remplacer ?"], 10)
-        XCTAssertTrue(text("34 séances").exists)
-        capture("11-restaurer")
-        app.alerts.buttons["Remplacer"].tap()
-        wait(app.staticTexts["Sauvegarde restaurée."])
-        wait(app.buttons["Annuler la dernière restauration"])
-        capture("12-restauree")
-        back()
-        app.buttons["Séances"].tap()
-        wait(app.buttons["Toutes mes séances (34)"])
-    }
-
     private func link() {
         openLink()
         let repo = app.textFields["Dépôt GitHub privé"], key = app.secureTextFields["Clé GitHub"]
@@ -704,6 +653,7 @@ final class SeancesTests: XCTestCase {
         wait(auto)
         XCTAssertEqual(auto.value as? String, "1")
         capture("17-sauvegarde-github")
+        for gone in ["Exporter", "Restaurer un fichier"] { XCTAssertFalse(app.buttons[gone].exists, gone) }
 
         // App neuve, même dépôt : la bonne sauvegarde n'est pas écrasée
         relaunch(["-hevy-neuf", "-github-garde"])
@@ -811,7 +761,7 @@ final class SeancesTests: XCTestCase {
         app.buttons["Enregistrer"].tap()
         wait(app.buttons["Réglages"])
         app.buttons["Réglages"].tap()
-        reveal(app.buttons["Sauvegarde"])
+        reveal(app.buttons["Lien Claude"])
         let on = app.switches["Séances dans Santé"]
         guard on.exists else { throw XCTSkip("app compilée sans Santé") }
         XCTAssertEqual(on.value as? String, "0")
@@ -824,7 +774,7 @@ final class SeancesTests: XCTestCase {
             workouts.tap()
             app.buttons["Autoriser"].firstMatch.tap()
         }
-        wait(app.buttons["Sauvegarde"], 10)
+        wait(app.buttons["Lien Claude"], 10)
         sleep(3)
         XCTAssertEqual(on.value as? String, "1")
         XCTAssertFalse(text("n'ont pas pu être envoyées").exists)

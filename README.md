@@ -72,9 +72,7 @@ Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une f
 
 « Lien Claude » (Réglages) échange les routines avec Claude par un dépôt GitHub privé : l'app lit `routines.json` à son ouverture et envoie les séances, un fichier par mois. Elle refuse un dépôt public. Un fichier avec une erreur est refusé en entier, et une routine changée des deux côtés n'est jamais remplacée sans demander. La clé reste dans le trousseau de l'iPhone. Le format est écrit par l'app dans le README du dépôt privé. Sans ce lien, tout marche pareil.
 
-« Sauvegarde » exporte ou restaure tout dans un seul fichier, sans aucune clé. Le fichier est vérifié en entier avant de remplacer quoi que ce soit, et la dernière restauration peut s'annuler.
-
-Quand le lien Claude est branché, la même sauvegarde part toute seule dans le dépôt privé (`sauvegarde/baleze.json`) quand on quitte l'app, si quelque chose a changé. L'historique du dépôt garde les anciennes, et « Restaurer depuis GitHub » les relit. Une app neuve ou vidée ne remplace jamais la sauvegarde du dépôt sans demander.
+Quand le lien Claude est branché, une sauvegarde de toute l'app, sans aucune clé, part toute seule dans le dépôt privé (`sauvegarde/baleze.json`) quand on quitte l'app, si quelque chose a changé. L'historique du dépôt garde les anciennes, et « Restaurer depuis GitHub » les relit : le fichier est vérifié en entier avant de remplacer quoi que ce soit, et la dernière restauration peut s'annuler. Une app neuve ou vidée ne remplace jamais la sauvegarde du dépôt sans demander.
 
 « Séances dans Santé » (variante Santé, éteint au départ) y écrit les séances faites dans Balèze, jamais celles reprises de Hevy. Une séance modifiée ou supprimée l'est aussi dans Santé.
 

@@ -163,7 +163,7 @@ struct SettingsView: View {
     private var data: some View {
         Card(spacing: 6) {
             page("Lien Claude", claude.summary) { path = [.claude] }
-            page("Sauvegarde", claude.backupSummary) { path = [.backup] }
+            if claude.linked { page("Sauvegarde", claude.backupSummary) { path = [.backup] } }
             if HealthExport.isAvailable {
                 Toggle(isOn: Binding(get: { health.isOn }, set: { on in Task { await health.turn(on, gym, weightKg: settings.weightKg) } })) { line("Séances dans Santé") }
                     .tint(Theme.switchOn).frame(minHeight: 48)
