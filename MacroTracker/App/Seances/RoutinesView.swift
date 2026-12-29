@@ -40,6 +40,7 @@ struct RoutinesView: View {
             }
             if !library.folders.isEmpty && !library.looseRoutines.isEmpty { heading("Sans dossier").frame(minHeight: 36) }
             ForEach(library.looseRoutines, content: row)
+            StartButton(title: "Séance libre", symbol: "plus", style: .wideSoft) { LiveWorkout() }
         }
         .alert(title, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), presenting: naming) { n in
             TextField("Nom", text: $name)
@@ -72,14 +73,11 @@ struct RoutinesView: View {
         let day = days == 0 ? "aujourd'hui" : days == 1 ? "demain" : GymTitle.days[(GymWeek.weekday(Date()) - 1 + days) % 7]
         var stats = [("Exercices", "\(r.entries.count)"), ("Séries", "\(r.setCount)")]
         if let m = library.usualMinutes(r) { stats.append(("Durée", "\(GymText.about(m)) env.")) }
-        return Button { path = [.routine(r.id)] } label: {
-            GymHero(stats: stats) {
+        return GymHero(stats: stats, open: { path = [.routine(r.id)] }, start: r.entries.isEmpty ? nil : { LiveWorkout(routine: r, library: library) }) {
                 Text("Prochaine séance, \(day)").font(.callout).foregroundStyle(Theme.heroSecondary)
                 Text(r.name).font(.largeTitle.weight(.bold)).multilineTextAlignment(.leading)
                 if !r.detail.isEmpty { Text(r.detail).font(.callout).foregroundStyle(Theme.heroSecondary).multilineTextAlignment(.leading) }
-            }
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: Liste
@@ -160,7 +158,9 @@ struct HevyImportButton: View {
 struct RoutineView: View {
     let id: String
     @Binding var path: [GymPage]
+    let openTargets: () -> Void
     @EnvironmentObject private var gym: GymStore
+    @EnvironmentObject private var store: Store
     @State private var renaming = false
     @State private var name = ""
     @State private var detail = ""
@@ -198,6 +198,9 @@ struct RoutineView: View {
                             .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
+                    let settings = store.journal.settings
+                    GymRow(name: "Objectif macros ce jour-là", detail: settings.pair(of: store.journal.day).map { settings.label(for: $0.gym) } ?? "Aucun objectif lié",
+                           open: openTargets) { EmptyView() }
                 }
                 .padding(.vertical, 6)
             }
@@ -224,6 +227,10 @@ struct RoutineView: View {
                     .buttonStyle(.wideSoft).listRowSeparator(.hidden).padding(.bottom, 6)
             }
             .listRowBackground(Theme.card)
+            if !r.entries.isEmpty {
+                Section { StartButton(title: "Commencer") { LiveWorkout(routine: r, library: gym.library) } }
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            }
         }
         .listStyle(.insetGrouped)
         .tightSections()

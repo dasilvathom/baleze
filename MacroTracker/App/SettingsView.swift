@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Pages ouvertes depuis les Réglages.
-enum SettingsPage: Hashable { case targets, presets }
+enum SettingsPage: Hashable { case targets, presets, gym }
 
 struct SettingsView: View {
     @Binding var path: [SettingsPage]
@@ -43,6 +43,7 @@ struct SettingsView: View {
                 switch $0 {
                 case .targets: TargetsView()
                 case .presets: PresetsView()
+                case .gym: GymSettingsView()
                 }
             }
         }
@@ -83,6 +84,7 @@ struct SettingsView: View {
         Card(spacing: 6) {
             page("Objectifs", "\(settings.visibleDays.count) affiché\(settings.visibleDays.count > 1 ? "s" : "") sur \(settings.days.count)") { path = [.targets] }
             page("Raccourcis", "\(settings.presets.count) aliment\(settings.presets.count > 1 ? "s" : "")") { path = [.presets] }
+            page("Séances", gym.library.settings.restSeconds > 0 ? "Repos \(GymText.clock(Double(gym.library.settings.restSeconds)))" : "Sans repos") { path = [.gym] }
             page("Mes mesures", bodySummary) { form = .editing }
         }
     }
@@ -191,6 +193,7 @@ struct TargetsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                PairsCard()
                 ForEach(store.journal.settings.days) { d in
                     TargetCard(day: d, isOpen: open == d) { withAnimation(.easeOut(duration: 0.2)) { open = open == d ? nil : d } }
                 }
@@ -259,6 +262,125 @@ struct TargetCard: View {
             Button("Annuler", role: .cancel) {}
             Button("Enregistrer") { store.update { $0.rename(day, to: name) } }
         }
+    }
+}
+
+/// Objectifs liés deux par deux.
+struct PairsCard: View {
+    @EnvironmentObject private var store: Store
+    /// Paire commencée, pas encore complète.
+    @State private var draft: (rest: DayType?, gym: DayType?)?
+
+    var body: some View {
+        let settings = store.journal.settings
+        Card(spacing: 10) {
+            CardTitle("Objectifs liés")
+            if !settings.pairs.isEmpty || draft != nil {
+                HStack(spacing: 8) {
+                    Text("Repos").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Séance").frame(maxWidth: .infinity, alignment: .leading)
+                    Color.clear.frame(width: 32, height: 1)
+                }
+                .font(.footnote.weight(.bold)).foregroundStyle(Theme.secondary).accessibilityHidden(true)
+            }
+            ForEach(settings.pairs) { p in
+                row(p.rest, p.gym, { d in store.update { $0.link(rest: d, gym: p.gym, replacing: p) } }, { d in store.update { $0.link(rest: p.rest, gym: d, replacing: p) } },
+                    remove: { store.update { $0.unlink(p) } })
+            }
+            if let d = draft {
+                row(d.rest, d.gym, { finish($0, d.gym) }, { finish(d.rest, $0) }, remove: { draft = nil })
+            } else {
+                Button { draft = (nil, nil) } label: { Label("Lier deux objectifs", systemImage: "link") }.buttonStyle(.wideSoft)
+            }
+        }
+    }
+
+    private func finish(_ rest: DayType?, _ gym: DayType?) {
+        guard let rest, let gym else { draft = (rest, gym); return }
+        draft = nil
+        store.update { $0.link(rest: rest, gym: gym) }
+    }
+
+    private func row(_ rest: DayType?, _ gym: DayType?, _ setRest: @escaping (DayType) -> Void, _ setGym: @escaping (DayType) -> Void, remove: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            choice("Objectif de repos", rest, not: gym, setRest)
+            choice("Objectif de séance", gym, not: rest, setGym)
+            Button(action: remove) {
+                Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(Theme.secondary).frame(width: 32, height: 46).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("Retirer ce lien")
+        }
+    }
+
+    private func choice(_ label: String, _ value: DayType?, not other: DayType?, _ set: @escaping (DayType) -> Void) -> some View {
+        let settings = store.journal.settings
+        return Menu {
+            ForEach(settings.days.filter { $0 != other }) { d in Button(settings.label(for: d)) { set(d) } }
+        } label: {
+            HStack(spacing: 4) {
+                Text(value.map(settings.label) ?? "Choisir").font(.callout.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 2)
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.secondary)
+            }
+            .foregroundStyle(value == nil ? Theme.secondary : Theme.ink)
+            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 46)
+            .background(Theme.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .accessibilityLabel(label).accessibilityValue(value.map(settings.label) ?? "Aucun")
+    }
+}
+
+// MARK: Séances
+
+struct GymSettingsView: View {
+    @EnvironmentObject private var gym: GymStore
+
+    private func bind<T>(_ key: WritableKeyPath<GymSettings, T>) -> Binding<T> {
+        Binding(get: { gym.library.settings[keyPath: key] }, set: { v in gym.update { $0.settings[keyPath: key] = v } })
+    }
+
+    var body: some View {
+        let rest = gym.library.settings.restSeconds
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Card(spacing: 6) {
+                    CardTitle("Repos")
+                    toggle("Son", \.sound)
+                    toggle("Vibration", \.vibration)
+                    HStack {
+                        Text("Par défaut").font(.body.weight(.semibold))
+                        Spacer()
+                        RoundButton(symbol: "minus", label: "15 secondes de repos en moins", background: Theme.background) { bind(\.restSeconds).wrappedValue = max(rest - 15, 0) }
+                        Text(rest > 0 ? GymText.clock(Double(rest)) : "aucun").font(.figure(.title2)).frame(minWidth: 64)
+                        RoundButton(symbol: "plus", label: "15 secondes de repos en plus", background: Theme.background) { bind(\.restSeconds).wrappedValue = min(rest + 15, 600) }
+                    }
+                    .frame(minHeight: 48)
+                }
+                Card(spacing: 6) {
+                    CardTitle("Séries")
+                    toggle("Compter l'échauffement", \.countsWarmup)
+                    HStack {
+                        Text("Valeurs d'avant").font(.body.weight(.semibold))
+                        Spacer()
+                        Picker("Valeurs d'avant", selection: bind(\.sameRoutine)) {
+                            Text("Toutes").tag(false)
+                            Text("Même routine").tag(true)
+                        }
+                        .labelsHidden()
+                    }
+                    .frame(minHeight: 48)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+        }
+        .background(Theme.background.ignoresSafeArea())
+        .navigationTitle("Séances").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .foregroundStyle(Theme.ink)
+    }
+
+    private func toggle(_ name: String, _ key: WritableKeyPath<GymSettings, Bool>) -> some View {
+        Toggle(isOn: bind(key)) { Text(name).font(.body.weight(.semibold)) }.tint(Theme.switchOn).frame(minHeight: 48)
     }
 }
 

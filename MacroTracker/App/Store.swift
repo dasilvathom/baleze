@@ -67,7 +67,7 @@ final class Store: ObservableObject {
 
     func disconnect(_ hevy: HevyService, _ steps: StepsService) async {
         hevy.disconnect()
-        await refreshSteps(steps, sessions: [])
+        await refreshSteps(steps, sessions: hevy.today)
     }
 
     private func refreshSteps(_ steps: StepsService, sessions: [GymSession]) async {
@@ -91,6 +91,20 @@ final class Store: ObservableObject {
         var j = journal
         j.applyHealth(body)
         if j != journal { update { $0.applyHealth(body) } }
+    }
+
+    /// Objectif du matin, et retour en arrière pour les jours dont la séance a été supprimée ou déplacée.
+    func follow(_ library: GymLibrary) {
+        refreshDay()
+        var j = journal
+        j.startDay(planned: library.routines.contains { $0.days.contains(GymWeek.weekday(Date())) })
+        if let switches = j.switches, !switches.isEmpty {
+            let days = Set(library.workouts.map { DateKey.from($0.start) })
+            for key in switches.keys where !days.contains(key) { j.sessionsGone(on: key) }
+        }
+        guard j != journal else { return }
+        journal = j
+        save()
     }
 
     func refreshDay() {

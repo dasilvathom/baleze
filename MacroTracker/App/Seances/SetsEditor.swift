@@ -111,23 +111,27 @@ struct NumberCell: View {
     @Binding var value: Double?
     let label: String
     var decimal = true
+    var placeholder: String?
+    var background: Color
     @State private var text: String
     @FocusState private var focused: Bool
 
-    init(value: Binding<Double?>, label: String, decimal: Bool = true) {
+    init(value: Binding<Double?>, label: String, decimal: Bool = true, placeholder: String? = nil, background: Color = Theme.background) {
         _value = value
         self.label = label
         self.decimal = decimal
+        self.placeholder = placeholder
+        self.background = background
         _text = State(initialValue: value.wrappedValue.map(GymText.number) ?? "")
     }
 
     var body: some View {
-        TextField("–", text: $text)
+        TextField(placeholder ?? "–", text: $text)
             .keyboardType(decimal ? .decimalPad : .numberPad)
             .multilineTextAlignment(.center)
             .font(.figure(.title3)).minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Theme.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .accessibilityLabel(label)
             .focused($focused)
             .onChange(of: focused) { now in
@@ -146,16 +150,17 @@ struct NumberCell: View {
     }
 }
 
-private struct DurationCell: View {
+struct DurationCell: View {
     @Binding var seconds: Double?
     let name: String
+    var background = Theme.background
 
     var body: some View {
         let total = Int(seconds ?? 0)
         HStack(spacing: 3) {
-            NumberCell(value: Binding(get: { seconds == nil ? nil : Double(total / 60) }, set: { set(minutes: $0, rest: Double(total % 60)) }), label: "Minutes, \(name)", decimal: false)
+            NumberCell(value: Binding(get: { seconds == nil ? nil : Double(total / 60) }, set: { set(minutes: $0, rest: Double(total % 60)) }), label: "Minutes, \(name)", decimal: false, background: background)
             Text(":").font(.figure(.title3)).accessibilityHidden(true)
-            NumberCell(value: Binding(get: { seconds == nil ? nil : Double(total % 60) }, set: { set(minutes: Double(total / 60), rest: $0) }), label: "Secondes, \(name)", decimal: false)
+            NumberCell(value: Binding(get: { seconds == nil ? nil : Double(total % 60) }, set: { set(minutes: Double(total / 60), rest: $0) }), label: "Secondes, \(name)", decimal: false, background: background)
         }
         .frame(maxWidth: .infinity)
     }

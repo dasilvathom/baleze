@@ -181,6 +181,7 @@ struct CatalogView: View {
 
 /// Choix d'un exercice pour une routine ou une séance.
 struct ExercisePicker: View {
+    var title = "Ajouter un exercice"
     let onPick: (Exercise) -> Void
     @State private var filter = ExerciseFilter()
     @State private var creating = false
@@ -198,7 +199,7 @@ struct ExercisePicker: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("Ajouter un exercice").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) { Button("Créer") { creating = true } }
@@ -252,7 +253,8 @@ struct ExerciseView: View {
                         ForEach(times.prefix(whole ? times.count : 5)) { t in
                             GymRow(name: GymDate.text(t.date, "EEEEdMMMM").capitalizedFirst, detail: GymText.done(t.entry, e.tracking), chevron: false,
                                    open: { path.append(.workout(t.workoutID)) }) {
-                                if t.entry.volumeKg > 0 { Text(GymText.volume(t.entry.volumeKg)).font(.figure(.title3)).fixedSize() }
+                                let volume = t.entry.volumeKg(warmup: gym.library.settings.countsWarmup)
+                                if volume > 0 { Text(GymText.volume(volume)).font(.figure(.title3)).fixedSize() }
                             }
                         }
                         if times.count > 5 { Button(whole ? "Réduire" : "Voir les \(times.count)") { whole.toggle() }.buttonStyle(.wideSoft) }

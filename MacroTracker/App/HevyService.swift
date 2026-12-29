@@ -13,7 +13,7 @@ final class HevyService: ObservableObject {
     /// Dernière lecture réussie, en entier, pour compléter l'historique.
     @Published private(set) var workouts: [HevyWorkout] = []
     @Published private(set) var lastRead: Date?
-    private var loaded = false
+    @Published private(set) var loaded = false
     /// Type de chaque exercice déjà vu, gardé sur l'iPhone pour ne pas le redemander à chaque fois.
     private var kinds: [String: ExerciseKind] = {
         let saved = UserDefaults.standard.dictionary(forKey: kindsKey) as? [String: String] ?? [:]
@@ -24,15 +24,16 @@ final class HevyService: ObservableObject {
 
     private static let maxPages = 5
 
-    private var recent: [GymSession] { changes.apply(to: read) }
+    /// Tant que Hevy n'a rien donné, les séances déjà dans Balèze.
+    private var recent: [GymSession] { changes.apply(to: loaded ? read : changes.known) }
 
     var today: [GymSession] {
         recent.filter { Calendar.current.isDateInToday($0.start) }.sorted { $0.start < $1.start }
     }
 
-    /// nil tant que Hevy n'a pas répondu : « pas de séance » serait faux.
+    /// nil si aucune séance n'est connue, ni par Hevy ni par Balèze : « pas de séance » serait faux.
     func past(before today: String, days: Int = Journal.historyDays) -> [GymSession]? {
-        loaded ? recent.past(before: today, days: days) : nil
+        loaded || !changes.known.isEmpty ? recent.past(before: today, days: days) : nil
     }
 
     /// Essaie la clé et ne la garde que si Hevy l'accepte.

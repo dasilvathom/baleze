@@ -17,6 +17,7 @@ struct SeancesView: View {
     @Binding var path: [GymPage]
     @Binding var section: GymSection
     let openSettings: () -> Void
+    let openTargets: () -> Void
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var catalog: ExerciseCatalog
     @State private var creating = false
@@ -43,11 +44,7 @@ struct SeancesView: View {
             .background(Theme.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: GymPage.self) { page in
-                destination(page)
-                    .background(Theme.background.ignoresSafeArea())
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar(.visible, for: .navigationBar)
-                    .foregroundStyle(Theme.ink)
+                GymDestination(page: page, path: $path, openTargets: openTargets)
             }
         }
         .sheet(isPresented: $creating) {
@@ -81,9 +78,24 @@ struct SeancesView: View {
         .background(Theme.soft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    @ViewBuilder private func destination(_ page: GymPage) -> some View {
+}
+
+struct GymDestination: View {
+    let page: GymPage
+    @Binding var path: [GymPage]
+    let openTargets: () -> Void
+
+    var body: some View {
+        content
+            .background(Theme.background.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
+            .foregroundStyle(Theme.ink)
+    }
+
+    @ViewBuilder private var content: some View {
         switch page {
-        case .routine(let id): RoutineView(id: id, path: $path)
+        case .routine(let id): RoutineView(id: id, path: $path, openTargets: openTargets)
         case .entry(let routine, let entry): RoutineEntryView(routineID: routine, entryID: entry, path: $path)
         case .workout(let id): WorkoutView(id: id, path: $path)
         case .workouts: AllWorkoutsView(path: $path)
@@ -124,9 +136,21 @@ struct GymRow<Trailing: View>: View {
 /// Grand panneau foncé, avec trois chiffres en bas.
 struct GymHero<Content: View>: View {
     let stats: [(String, String)]
+    var open: (() -> Void)?
+    var start: (() -> LiveWorkout)?
     @ViewBuilder var content: Content
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if let open { Button(action: open) { top.contentShape(Rectangle()) }.buttonStyle(.plain) } else { top }
+            if let start { StartButton(title: "Commencer", make: start) }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 22).padding(.vertical, 20)
+        .background(Theme.hero, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+    }
+
+    private var top: some View {
         VStack(alignment: .leading, spacing: 4) {
             content
             HStack(alignment: .top, spacing: 8) {
@@ -142,10 +166,7 @@ struct GymHero<Content: View>: View {
             }
             .padding(.top, 12)
         }
-        .foregroundStyle(.white)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 22).padding(.vertical, 20)
-        .background(Theme.hero, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 }
 

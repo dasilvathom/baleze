@@ -31,7 +31,7 @@ struct BalanceCard: View {
     }
 
     /// Les séances Hevy arrivent : afficher une dépense sans elles la ferait sauter juste après.
-    private var waitingForHevy: Bool { hevy.connected && hevy.loading && hevy.past(before: journal.date) == nil }
+    private var waitingForHevy: Bool { hevy.connected && hevy.loading && !hevy.loaded }
 
     private var spent: Double? {
         guard !waitingForHevy, let basal, let today else { return nil }
@@ -61,7 +61,7 @@ struct BalanceCard: View {
                 if journal.foods.isEmpty { Note("Ajoute un aliment pour voir ton déficit ou ton surplus.") }
             }
             // Sans aucune ligne à montrer, le bloc vide laisserait un trou
-            if settings.stepsEnabled || hevy.connected {
+            if settings.stepsEnabled || hevy.connected || !hevy.today.isEmpty {
                 VStack(spacing: 7) {
                     if let spent, let today {
                         // Le reste après les pas et la séance, pour que les trois lignes fassent bien le total affiché
@@ -153,11 +153,11 @@ struct BalanceCard: View {
     }
 
     @ViewBuilder private var sessionRow: some View {
-        if hevy.connected {
+        if hevy.connected || !hevy.today.isEmpty {
             if !hevy.today.isEmpty {
                 let minutes = hevy.today.reduce(0) { $0 + $1.minutes }
                 let kcal = hevy.today.compactMap { $0.kcal(weightKg: settings.weightKg) }
-                row(Theme.gym, hevy.today.count > 1 ? "\(hevy.today.count) séances Hevy" : "Séance Hevy", "\(minutes) min",
+                row(Theme.gym, (hevy.today.count > 1 ? "\(hevy.today.count) séances" : "Séance") + (hevy.today.allSatisfy { !hevy.changes.native.contains($0.id) } ? " Hevy" : ""), "\(minutes) min",
                     kcal.isEmpty ? nil : kcal.reduce(0, +))
             }
             if let error = hevy.error {

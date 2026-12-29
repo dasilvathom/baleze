@@ -56,6 +56,12 @@ L'onglet Séances a trois parties :
 - Historique : toutes les séances, à modifier ou supprimer, et les séries par muscle de la semaine.
 - Exercices : ceux que tu as faits d'abord, puis toute la liste, avec recherche et filtres.
 
+« Commencer » lance une routine, « Séance libre » une séance vide, « Refaire cette séance » une séance passée. La séance en cours est écrite à chaque changement dans son propre fichier et revient telle quelle si l'app est fermée. Le repos suit l'heure de fin, avec une notification quand l'app n'est pas à l'écran.
+
+Une séance notée dans Balèze et dans Hevy au même moment (plus de la moitié de la plus courte en commun) ne compte qu'une fois : celle de Balèze.
+
+Dans Réglages > Objectifs, deux objectifs se lient, repos et séance. Chaque matin, l'objectif de la paire suit les routines prévues ; terminer une séance fait passer la journée à l'objectif de séance. Sans paire, rien ne bouge.
+
 « Reprendre mes séances et routines » copie tout le compte Hevy avec la clé déjà enregistrée. On peut la refaire dans Réglages : rien n'est en double, et ce qui a été modifié ou supprimé dans Balèze reste tel quel. Si elle s'arrête en route, rien n'est enregistré. Balèze ne modifie jamais rien chez Hevy.
 
 Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une fois dans « Dépensé » ; si elle est modifiée ou supprimée dans Balèze, « Dépensé » suit.
@@ -101,7 +107,7 @@ Ce sont des repères affichés à part : la moyenne des 30 jours n'entre pas dan
 - `MacroTracker/Core` : calculs, historique et lecture d'étiquette. Se teste avec `swift test`.
 - `MacroTracker/App` : écrans, enregistrement, pas. `Seances` contient l'onglet Séances.
 - `MacroTracker/Core/Gym` : séances, reprise de Hevy et calculs par muscle.
-- Essayer l'onglet Séances sans compte Hevy, dans le simulateur : arguments `-hevy-essai`, avec `-hevy-neuf` pour repartir de zéro ou `-hevy-panne` pour une reprise interrompue. Les données d'essai sont dans un fichier séparé.
+- Essayer l'onglet Séances sans compte Hevy, dans le simulateur : arguments `-hevy-essai`, avec `-hevy-neuf` pour repartir de zéro `-hevy-panne` pour une reprise interrompue ou `-sans-internet`. Les données d'essai sont dans un fichier séparé.
 - `UITests` : parcours dans le simulateur, à lancer sur le Mac.
 - À chaque version installée, mettre à jour la date de `MacroTracker/App/AppInfo.swift`. Le numéro de version ne change que sur demande.
 - `archives/kalo-1.6` : copie de l'app avant son changement de nom (Kalo 1.6), à ne pas modifier.

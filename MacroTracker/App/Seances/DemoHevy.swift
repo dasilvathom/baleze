@@ -4,11 +4,14 @@ import Foundation
 /// Faux compte Hevy pour essayer l'app dans le simulateur. Aucune vraie séance ici : ce dépôt est public.
 /// - « -hevy-essai » : compte déjà connecté, séances gardées dans un fichier à part
 /// - « -hevy-neuf » : repart en plus d'un fichier vide
+/// - « -sans-internet » : ni Hevy ni RepDB ne répondent
 /// - « -hevy-panne » : la troisième page ne répond pas
 enum DemoHevy {
     private static let arguments = ProcessInfo.processInfo.arguments
     private static let key = "essai"
     static let file = GymFile(url: URL.applicationSupportDirectory.appendingPathComponent("seances-essai.json"))
+    static let live = LiveFile(url: URL.applicationSupportDirectory.appendingPathComponent("seance-essai-en-cours.json"))
+    static let journal = URL.applicationSupportDirectory.appendingPathComponent("journal-essai.json")
     static let isOn = arguments.contains("-hevy-essai")
 
     static func install() {
@@ -18,7 +21,7 @@ enum DemoHevy {
         }
         _ = HevyKey.save(key)
         HevyClient.network = { try answer($0) }
-        if arguments.contains("-hevy-neuf") { try? FileManager.default.removeItem(at: file.url) }
+        if arguments.contains("-hevy-neuf") { for url in [file.url, live.url, journal] { try? FileManager.default.removeItem(at: url) } }
     }
 
     /// Identifiant Hevy, nom français, nom anglais, muscle, autres muscles, matériel, type.
@@ -82,6 +85,7 @@ enum DemoHevy {
     }()
 
     private static func answer(_ r: URLRequest) throws -> (Data, Int) {
+        if arguments.contains("-sans-internet") { throw URLError(.notConnectedToInternet) }
         let path = r.url?.path ?? "", query = URLComponents(url: r.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func number(_ name: String) -> Int { query.first { $0.name == name }?.value.flatMap(Int.init) ?? 1 }
         let all: [[String: Any]], key: String

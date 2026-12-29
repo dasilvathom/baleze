@@ -25,6 +25,7 @@ struct RootView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
     @EnvironmentObject private var hevy: HevyService
+    @EnvironmentObject private var live: LiveStore
     @StateObject private var draft = FoodDraft()
     @State private var tab = Tab.today
     @State private var settingsPath: [SettingsPage] = []
@@ -40,17 +41,19 @@ struct RootView: View {
             Group {
                 switch tab {
                 case .today: HomeView(pastRead: pastRead)
-                case .gym: SeancesView(path: $gymPath, section: $gymSection) { tab = .settings }
+                case .gym: SeancesView(path: $gymPath, section: $gymSection, openSettings: { tab = .settings }, openTargets: { settingsPath = [.targets]; tab = .settings })
                 case .week: AveragesView(pastRead: pastRead)
                 case .settings: SettingsView(path: $settingsPath)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // Cachée pendant la saisie et dans les pages des Réglages et des Séances, pour leur laisser la place
+            if !typing { LiveBar() }
             if !typing && !inPage { bar }
         }
         .background(Theme.background.ignoresSafeArea())
         .sheet(isPresented: $adding, onDismiss: { draft.clearLabel() }) { AddFoodView(draft: draft) }
+        .fullScreenCover(isPresented: $live.isShown) { LiveView() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .task(id: PastSteps(store.journal, hevy)) {

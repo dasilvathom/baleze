@@ -55,7 +55,8 @@ struct WorkoutRow: View {
 
     var body: some View {
         let w = workout
-        let day = GymDate.text(w.start, "EEEd") + " · " + GymText.minutes(w.minutes) + (w.volumeKg > 0 ? " · " + GymText.volume(w.volumeKg) : "")
+        let volume = w.volumeKg(warmup: gym.library.settings.countsWarmup)
+        let day = GymDate.text(w.start, "EEEd") + " · " + GymText.minutes(w.minutes) + (volume > 0 ? " · " + GymText.volume(volume) : "")
         GymRow(name: w.name, detail: day, chevron: false, open: { path.append(.workout(w.id)) }) {
             KcalText(kcal: gym.kcal(w, weightKg: store.journal.settings.weightKg))
         }
@@ -109,6 +110,7 @@ struct WorkoutView: View {
                 hero(w)
                 if !w.note.isEmpty { Card { Text(w.note).font(.callout) } }
                 ForEach(w.entries) { entry($0) }
+                if !w.entries.isEmpty { StartButton(title: "Refaire cette séance") { LiveWorkout(repeating: w, library: gym.library) } }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
         }
@@ -133,8 +135,9 @@ struct WorkoutView: View {
     }
 
     private func hero(_ w: Workout) -> some View {
-        var stats = [("Durée", GymText.minutes(w.minutes)), ("Séries", "\(w.setCount)")]
-        if w.volumeKg > 0 { stats.append(("Volume", GymText.volume(w.volumeKg))) }
+        let warmup = gym.library.settings.countsWarmup, volume = w.volumeKg(warmup: warmup)
+        var stats = [("Durée", GymText.minutes(w.minutes)), ("Séries", "\(w.setCount(warmup: warmup))")]
+        if volume > 0 { stats.append(("Volume", GymText.volume(volume))) }
         return GymHero(stats: stats) {
             Text(GymDate.text(w.start, "EEEEdMMMMyyyy").capitalizedFirst + ", " + GymDate.text(w.start, "Hmm")).font(.callout).foregroundStyle(Theme.heroSecondary)
             if !w.detail.isEmpty { Text(w.detail).font(.callout.weight(.semibold)) }

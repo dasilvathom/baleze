@@ -19,6 +19,8 @@ final class GymStore: ObservableObject {
 
     private let file: GymFile
     private var saving: Task<Void, Never>?
+    private var dirty = false
+    private var bests: [String: ExerciseBest] = [:]
 
     init(file: GymFile = .standard) {
         self.file = file
@@ -35,6 +37,7 @@ final class GymStore: ObservableObject {
     private func show(_ new: GymLibrary) {
         exercises = Dictionary(new.exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         lastTimes = new.lastTimes
+        bests = [:]
         library = new
         let c = new.sessionChanges
         if c != changes { changes = c }
@@ -47,6 +50,7 @@ final class GymStore: ObservableObject {
         change(&l)
         guard l != library else { return }
         show(l)
+        dirty = true
         saving?.cancel()
         saving = Task {
             try? await Task.sleep(nanoseconds: 500_000_000)
@@ -55,11 +59,33 @@ final class GymStore: ObservableObject {
     }
 
     /// Enregistre tout de suite ce qui attend.
-    func flush() {
-        guard let waiting = saving else { return }
-        waiting.cancel()
-        saving = nil
-        do { try file.save(library) } catch { saveFailed = true }
+    @discardableResult
+    func flush() -> Bool {
+        saving?.cancel()
+        guard dirty else { return true }
+        do {
+            try file.save(library)
+            dirty = false
+        } catch { saveFailed = true }
+        return !dirty
+    }
+
+    /// Séance terminée, écrite tout de suite. Faux si elle n'a pas pu l'être.
+    func save(_ w: Workout, routine: Routine?) -> Bool {
+        guard isOpen else { return false }
+        update { l in
+            l.save(w)
+            if let routine { l.save(routine) }
+        }
+        return flush()
+    }
+
+    /// Meilleures valeurs d'avant la séance en cours.
+    func best(_ exerciseID: String) -> ExerciseBest {
+        if let b = bests[exerciseID] { return b }
+        let b = library.best(of: exerciseID, exercises[exerciseID]?.tracking ?? .weightReps)
+        bests[exerciseID] = b
+        return b
     }
 
     func kcal(_ w: Workout, weightKg: Double?) -> Double? { w.session(exercises).kcal(weightKg: weightKg) }
