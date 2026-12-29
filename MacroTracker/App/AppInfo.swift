@@ -2,5 +2,5 @@
 /// `build` change à chaque version installée sur l'iPhone.
 enum AppInfo {
     static let version = "1.7"
-    static let build = "291226-1815"  // JJMMAA-HHMM, heure de Paris
+    static let build = "291226-1912"  // JJMMAA-HHMM, heure de Paris
 }
