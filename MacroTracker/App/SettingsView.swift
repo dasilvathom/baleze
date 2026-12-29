@@ -84,7 +84,7 @@ struct SettingsView: View {
         Card(spacing: 6) {
             page("Objectifs", "\(settings.visibleDays.count) affiché\(settings.visibleDays.count > 1 ? "s" : "") sur \(settings.days.count)") { path = [.targets] }
             page("Raccourcis", "\(settings.presets.count) aliment\(settings.presets.count > 1 ? "s" : "")") { path = [.presets] }
-            page("Séances", gym.library.settings.restSeconds > 0 ? "Repos \(GymText.clock(Double(gym.library.settings.restSeconds)))" : "Sans repos") { path = [.gym] }
+            page("Repos et séries", gym.library.settings.restSeconds > 0 ? "Repos \(GymText.clock(Double(gym.library.settings.restSeconds)))" : "Sans repos") { path = [.gym] }
             page("Mes mesures", bodySummary) { form = .editing }
         }
     }
@@ -374,7 +374,7 @@ struct GymSettingsView: View {
             .padding(.horizontal, 16).padding(.vertical, 12)
         }
         .background(Theme.background.ignoresSafeArea())
-        .navigationTitle("Séances").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Repos et séries").navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .foregroundStyle(Theme.ink)
     }
