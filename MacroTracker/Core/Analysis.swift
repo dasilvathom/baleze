@@ -17,6 +17,10 @@ struct Analysis: Equatable {
     static let highDay = 300.0
     static let onTarget = 100.0
     static let kcalPerKg = 7700.0
+    /// En sèche, jours d'aliments notés avant de conseiller moins de calories.
+    static let enoughDays = 21
+    /// Hausse des calories mangées qui fait remonter le poids d'abord par l'eau.
+    static let clearRise = 150.0
     /// Repère de séries par semaine et par muscle principal pour progresser au maximum.
     static let fullVolume = 12...20
     static let bigMuscles = ["Pecs", "Dos", "Épaules", "Quadriceps", "Ischios", "Fessiers", "Biceps", "Triceps"]
@@ -28,8 +32,8 @@ struct Analysis: Equatable {
     let short: [AnalysisPoint]
     let medium: [AnalysisPoint]
 
-    init(journal: Journal, walk: [String: Int], sessions: [GymSession]?, weighIns: [WeighIn], library: GymLibrary, date: Date) {
-        var b = AnalysisBuilder(journal: journal, walk: walk, sessions: sessions, weights: WeightPace.daily(weighIns), library: library, date: date)
+    init(journal: Journal, walk: [String: Int], sessions: [GymSession]?, weighIns: [WeighIn], library: GymLibrary, followUp: FollowUp = FollowUp(), date: Date) {
+        var b = AnalysisBuilder(journal: journal, walk: walk, sessions: sessions, weights: WeightPace.daily(weighIns), library: library, followUp: followUp, date: date)
         b.food()
         b.weight()
         b.training()
@@ -52,6 +56,7 @@ private struct AnalysisBuilder {
     let sessions: [GymSession]?
     let weights: [String: Double]
     let library: GymLibrary
+    let followUp: FollowUp
     let date: Date
 
     var now: [(rank: Int, point: AnalysisPoint)] = []
@@ -61,12 +66,31 @@ private struct AnalysisBuilder {
     private var gap: Double?
     private var target = 0.0
 
-    init(journal: Journal, walk: [String: Int], sessions: [GymSession]?, weights: [String: Double], library: GymLibrary, date: Date) {
-        self.journal = journal; self.walk = walk; self.sessions = sessions; self.weights = weights; self.library = library; self.date = date
+    init(journal: Journal, walk: [String: Int], sessions: [GymSession]?, weights: [String: Double], library: GymLibrary, followUp: FollowUp, date: Date) {
+        self.journal = journal; self.walk = walk; self.sessions = sessions; self.weights = weights; self.library = library; self.followUp = followUp; self.date = date
     }
 
     private var settings: AppSettings { journal.settings }
     private var isCut: Bool { settings.phase == .cut }
+
+    /// Sèche où le poids ne baisse pas, mais où c'est trop tôt pour conclure : peu de jours notés, ou calories remontées depuis peu.
+    private var isSettling: Bool {
+        guard isCut, let pace = WeightPace(weights, days: 28, until: journal.date) ?? WeightPace(weights, days: 14, until: journal.date),
+              -pace.perWeek < Analysis.range(.cut).lowerBound * pace.average else { return false }
+        var eaten = followUp.jours.compactMapValues { $0.exclu == true ? nil : $0.mange?.kcal }
+        for k in journal.pastDays { eaten[k] = journal.history[k].flatMap { $0.excluded ? nil : $0.totals.kcal } }
+        guard eaten.count >= Analysis.enoughDays else { return true }
+        let week = DateKey.adding(-7, to: journal.date), start = DateKey.adding(-28, to: journal.date)
+        let recent = eaten.filter { $0.key >= week }.map(\.value), before = eaten.filter { $0.key >= start && $0.key < week }.map(\.value)
+        guard !recent.isEmpty, !before.isEmpty else { return false }
+        return recent.reduce(0, +) / Double(recent.count) - before.reduce(0, +) / Double(before.count) >= Analysis.clearRise
+    }
+
+    /// Dépense d'une journée habituelle.
+    private var usualSpent: Double? {
+        guard settings.stepsEnabled, let a = Activity(before: journal.date, walk: walk, sessions: sessions, weightKg: settings.weightKg, heightCm: settings.heightCm) else { return nil }
+        return DailyEnergy(weightKg: settings.weightKg, heightCm: settings.heightCm, birthYear: settings.birthYear, sex: settings.sex, today: journal.date, activity: a)?.total
+    }
 
     // MARK: Alimentation
 
@@ -93,19 +117,22 @@ private struct AnalysisBuilder {
         if apart { text += ", hors \(Say.days(high))" }
         text += "."
         let balances = days.compactMap { k in journal.spent(on: k, walk: walk, sessions: sessions).flatMap { s in journal.history[k].map { $0.totals.kcal - s } } }
+        /// Calories remontées, mais encore sous la dépense : rien à corriger.
+        var isLight = false
         if balances.count >= 3 {
             let b = balances.reduce(0, +) / Double(balances.count)
+            isLight = isSettling && b <= 0
             text += " \(b > 0 ? "Surplus" : "Déficit") moyen de \(Say.whole(abs(b))) kcal, sur \(balances.count) jours."
         } else {
             text += " Dépense inconnue sur trop de jours pour donner un déficit."
         }
-        now.append((0, AnalysisPoint(title: "Calories", text: text, state: abs(gap) <= Analysis.onTarget && !apart ? .good : .watch)))
+        now.append((0, AnalysisPoint(title: "Calories", text: text, state: isLight || abs(gap) <= Analysis.onTarget && !apart ? .good : .watch)))
 
-        if apart {
+        if apart && !isLight {
             let more = high.compactMap { journal.history[$0] }.reduce(0) { $0 + $1.totals.kcal - $1.targets.kcal }
             short.append((abs(gap) <= Analysis.onTarget ? 0 : 1, AnalysisPoint(title: "Reprends tes journées habituelles", text: "\(Say.days(high).capitalizedStart) : \(Say.whole(more)) kcal de plus que l'objectif en tout. Pas besoin de compenser.")))
         }
-        if gap > Analysis.onTarget {
+        if gap > Analysis.onTarget && !isLight {
             var t = "Il y a \(Say.whole(gap)) kcal de trop par jour."
             let parts: [(MacroKey, Double)] = [(.gluc, 4), (.lip, 9), (.prot, 4)]
             if let most = parts.map({ p in (p.0, mean(base) { $0.totals[p.0] - $0.targets[p.0] }, p.1) }).max(by: { $0.1 * $0.2 < $1.1 * $1.2 }), most.1 * most.2 > 50 {
@@ -134,7 +161,7 @@ private struct AnalysisBuilder {
             guard !journal.isAuto, !journal.isAuto(on: k), let d = journal.history[k]?.day, let pair = settings.pairs.first(where: { $0.gym == d }), settings.isVisible(pair.rest) else { return false }
             return !library.workouts.contains { DateKey.from($0.start) == k }
         }
-        if !lost.isEmpty, !library.workouts.isEmpty, let d = journal.history[lost[0]]?.day, let pair = settings.pairs.first(where: { $0.gym == d }) {
+        if !isLight, !lost.isEmpty, !library.workouts.isEmpty, let d = journal.history[lost[0]]?.day, let pair = settings.pairs.first(where: { $0.gym == d }) {
             short.append((5, AnalysisPoint(title: "Les jours sans séance, prends « \(settings.label(for: pair.rest)) »", text: "\(Say.days(lost).capitalizedStart) : objectif de séance, mais aucune séance notée.")))
         }
     }
@@ -156,7 +183,11 @@ private struct AnalysisBuilder {
         let aim = "\(Format.value(low)) à \(Format.value(high)) kg par semaine"
         var text = [(two, 14), (four, 28)].compactMap { p, n in p.map { "\(Say.signed($0.perWeek)) kg par semaine sur \(n) jours" } }.joined(separator: ", ") + "."
         let state: AnalysisPoint.State
-        if toward < low {
+        let settling = isSettling
+        if settling {
+            text += " Le poids ne baisse pas en ce moment. Quand on remange plus, il remonte d'abord avec l'eau."
+            state = .info
+        } else if toward < low {
             text += isCut ? " Repère en sèche : perdre \(aim)." : " Repère en prise de masse : prendre \(aim)."
             state = .watch
         } else if toward > high {
@@ -177,6 +208,13 @@ private struct AnalysisBuilder {
         let projection = "À ce rythme : environ \(Format.value(later)) kg dans 4 semaines."
         if state == .good {
             medium.append((0, AnalysisPoint(title: journal.isAuto ? "Garde l'objectif Auto" : "Garde le même objectif de calories", text: projection, state: .good)))
+            return
+        }
+        if settling {
+            medium.append((0, AnalysisPoint(title: "Garde tes calories encore 2 à 3 semaines", text: "C'est trop tôt pour les baisser : attends que ton poids se pose. \(projection)")))
+            if let s = usualSpent {
+                medium.append((1, AnalysisPoint(title: "Prépare la prise de masse", text: "Ta journée habituelle dépense environ \(Say.whole((s / 50).rounded() * 50)) kcal. En prise de masse, vise environ \(Say.whole((s * AutoGoal.share(.bulk) / 50).rounded() * 50)), pour prendre \(Format.value(Analysis.range(.bulk).lowerBound * pace.average)) à \(Format.value(Analysis.range(.bulk).upperBound * pace.average)) kg par semaine.")))
+            }
             return
         }
         guard let gap else {

@@ -33,9 +33,39 @@ final class AnalysisTests: XCTestCase {
         if !days.isEmpty { l.routines = [Routine(name: "Haut", days: days)] }
         return l
     }
-    private func run(_ j: Journal, _ w: [WeighIn] = [], _ l: GymLibrary = GymLibrary(), walk: [String: Int] = [:]) -> Analysis {
-        Analysis(journal: j, walk: walk, sessions: [], weighIns: w, library: l, date: now)
+    private func run(_ j: Journal, _ w: [WeighIn] = [], _ l: GymLibrary = GymLibrary(), walk: [String: Int] = [:], followUp: FollowUp? = nil) -> Analysis {
+        Analysis(journal: j, walk: walk, sessions: [], weighIns: w, library: l, followUp: followUp ?? noted(2200), date: now)
     }
+    /// Quatre semaines déjà notées, au même niveau.
+    private func noted(_ kcal: Double, days: Int = 28) -> FollowUp {
+        FollowUp(jours: Dictionary(uniqueKeysWithValues: DateKey.before(today, count: days).map { ($0, DayTotal(mange: Macros(kcal: kcal))) }))
+    }
+
+    func testFinDeSeche() {
+        let walk = Dictionary(uniqueKeysWithValues: DateKey.before(today, count: 30).map { ($0, 0) })
+        var j = journal([2100, 2400, 2550, 2550, 2300, 2400])
+        j.setSteps(enabled: true)
+        // Poids en légère hausse : trop peu de jours notés, ou calories remontées depuis une semaine
+        for f in [FollowUp(), noted(1800)] {
+            let a = run(j, weights(0.1), walk: walk, followUp: f)
+            XCTAssertEqual(point(a.now, "Poids")?.state, .info)
+            XCTAssertEqual(point(a.now, "Calories")?.state, .good, "encore sous la dépense de 2 450")
+            XCTAssertEqual(a.medium.first?.title, "Garde tes calories encore 2 à 3 semaines")
+            XCTAssertTrue(point(a.medium, "Prépare la prise de masse")!.text.contains("vise environ 2\u{202F}650"), a.medium[1].text)
+            for p in a.now + a.short + a.medium { XCTAssertFalse(p.title.hasPrefix("Baisse") || p.title.hasPrefix("Reviens vers") || p.title.hasPrefix("Reprends"), p.title) }
+        }
+        // Sans les pas, pas de chiffre inventé
+        j.setSteps(enabled: false)
+        XCTAssertNil(point(run(j, weights(0.1), followUp: FollowUp()).medium, "Prépare"))
+        // Au-dessus de la dépense : à corriger
+        var high = journal([3000, 3000, 3000, 3000]); high.setSteps(enabled: true)
+        XCTAssertNotNil(point(run(high, weights(0.1), walk: walk, followUp: FollowUp()).short, "Reviens vers"))
+        // Assez de recul et des calories stables : le conseil habituel revient
+        XCTAssertTrue(run(journal([2200, 2200, 2200, 2200]), weights(0.1)).medium.first!.title.hasPrefix("Baisse ton objectif"))
+        // Le poids baisse bien : rien ne change
+        XCTAssertEqual(point(run(j, weights(-0.6), followUp: FollowUp()).now, "Poids")?.state, .good)
+    }
+
     private func point(_ l: [AnalysisPoint], _ start: String) -> AnalysisPoint? { l.first { $0.title.hasPrefix(start) } }
 
     func testSemaineDeFetes() {

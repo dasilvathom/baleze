@@ -140,28 +140,6 @@ struct CatalogState: View {
     }
 }
 
-struct ExercisesView: View {
-    @Binding var path: [GymPage]
-    @EnvironmentObject private var catalog: ExerciseCatalog
-    @State private var filter = ExerciseFilter()
-
-    var body: some View {
-        FilterBar(filter: $filter)
-        MyExercises(filter: filter) { path = [.exercise($0.id)] }
-        if filter.isEmpty {
-            Card {
-                if catalog.all.isEmpty {
-                    CatalogState()
-                } else {
-                    GymRow(name: "Toute la liste", detail: "\(catalog.all.count) exercices, par muscle et matériel", open: { path = [.catalog] }) { EmptyView() }
-                }
-            }
-        } else {
-            CatalogList(filter: filter) { path = [.exercise($0.id)] }
-        }
-    }
-}
-
 /// Le record principal de chaque exercice. Le détail est sur sa fiche.
 struct RecordsView: View {
     @Binding var path: [GymPage]
@@ -190,23 +168,6 @@ struct RecordsView: View {
                 }
             }
         }
-    }
-}
-
-struct CatalogView: View {
-    @Binding var path: [GymPage]
-    @State private var filter = ExerciseFilter()
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                FilterBar(filter: $filter)
-                CatalogList(filter: filter) { path.append(.exercise($0.id)) }
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-        }
-        .scrollDismissesKeyboard(.immediately)
-        .navigationTitle("Toute la liste")
     }
 }
 

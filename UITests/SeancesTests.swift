@@ -200,35 +200,53 @@ final class SeancesTests: XCTestCase {
 
     func testExercices() {
         takeOver()
-        app.buttons["Exercices"].tap()
-        wait(app.staticTexts["Les miens"])
-        capture("13-exercices")
-        app.buttons["Épaules"].tap()
-        wait(button("Élévation latérale"))
-        app.buttons["Tous"].tap()
+        XCTAssertFalse(app.buttons["Exercices"].exists)
+        app.buttons["Records"].tap()
         button("Développé couché").tap()
         wait(app.staticTexts["Dernières fois"])
         // L'image arrive d'internet la première fois
         wait(app.images["Image de l'exercice"].firstMatch, 20)
         sleep(1)
         capture("14-fiche")
-        app.swipeUp()
-        capture("15-fiche-consigne")
         back()
 
-        app.buttons["Créer un exercice"].tap()
+        // La liste complète et la création restent dans le choix d'un exercice
+        app.buttons["Routines"].tap()
+        openPicker()
+        wait(app.staticTexts["Les miens"])
+        capture("13-choisir-un-exercice")
+        app.buttons["Épaules"].tap()
+        wait(button("Élévation latérale"))
+        app.buttons["Tous"].tap()
+        app.textFields["Chercher un exercice"].tap()
+        app.textFields["Chercher un exercice"].typeText("goblet")
+        wait(app.staticTexts["Toute la liste"])
+        app.buttons["Créer"].tap()
         wait(app.textFields["Nom"])
         app.textFields["Nom"].tap()
         app.textFields["Nom"].typeText("Gainage maison")
         capture("16-creer-un-exercice")
         app.buttons["Enregistrer"].tap()
+        wait(app.buttons["Terminer"])
+        wait(text("Gainage maison"))
+        openCard()
         wait(app.staticTexts["Gainage maison"])
-        back()
+        XCTAssertTrue(button("Modifier").exists)
+    }
 
-        reveal(button("Toute la liste"))
-        button("Toute la liste").tap()
-        wait(app.navigationBars["Toute la liste"])
-        capture("17-toute-la-liste")
+    private func openPicker() {
+        reveal(app.buttons["Séance libre"])
+        app.buttons["Séance libre"].tap()
+        wait(app.buttons["Terminer"])
+        reveal(app.buttons["Ajouter un exercice"])
+        app.buttons["Ajouter un exercice"].tap()
+        wait(app.textFields["Chercher un exercice"])
+    }
+
+    /// Fiche de l'exercice affiché dans la séance.
+    private func openCard() {
+        app.buttons["Options de l'exercice"].tap()
+        app.buttons["Voir la fiche"].tap()
     }
 
     func testRepriseInterrompue() {
@@ -412,38 +430,32 @@ final class SeancesTests: XCTestCase {
 
     func testSansInternet() {
         takeOver()
-        app.buttons["Exercices"].tap()
+        app.buttons["Records"].tap()
         button("Développé couché").tap()
         wait(app.images["Image de l'exercice"].firstMatch, 30)
         // Laisse finir les images de ses autres exercices
         sleep(6)
         launch(["-sans-internet"])
-        app.buttons["Exercices"].tap()
+        app.buttons["Records"].tap()
         button("Tirage poitrine").tap()
         wait(app.staticTexts["Consigne"])
         wait(app.images["Image de l'exercice"].firstMatch)
         capture("16-fiche-sans-internet")
-        back()
-        reveal(button("Toute la liste"))
-        button("Toute la liste").tap()
-        wait(app.navigationBars["Toute la liste"])
-        app.textFields["Chercher un exercice"].tap()
-        app.textFields["Chercher un exercice"].typeText("goblet")
-        wait(text("Goblet"))
-        // Exercice jamais ouvert : sa fiche s'affiche sans image
-        button("Goblet").exists ? button("Goblet").tap() : app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'goblet'")).firstMatch.tap()
-        wait(app.staticTexts["Consigne"])
-        XCTAssertFalse(app.images["Image de l'exercice"].exists)
-        capture("17-sans-image")
         // Les séances déjà reprises comptent toujours dans les dépenses
         launch(["-sans-internet"])
         app.buttons["Aujourd'hui"].tap()
         wait(text("Séance Hevy"))
         app.buttons["Séances"].tap()
-        app.buttons["Séance libre"].firstMatch.exists ? () : app.swipeUp()
-        reveal(app.buttons["Séance libre"])
-        app.buttons["Séance libre"].tap()
+        // Exercice jamais ouvert : sa fiche s'affiche sans image
+        openPicker()
+        app.textFields["Chercher un exercice"].tap()
+        app.textFields["Chercher un exercice"].typeText("goblet")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'goblet'")).firstMatch.tap()
         wait(app.buttons["Terminer"])
+        openCard()
+        wait(app.staticTexts["Consigne"])
+        XCTAssertFalse(app.images["Image de l'exercice"].exists)
+        capture("17-sans-image")
     }
 
     // MARK: Fiches, graphiques et conseil de poids
@@ -493,9 +505,7 @@ final class SeancesTests: XCTestCase {
         back()
 
         app.swipeDown(velocity: .fast)
-        app.buttons["Exercices"].tap()
-        reveal(app.buttons["Voir les 12"])
-        app.buttons["Voir les 12"].tap()
+        app.buttons["Records"].tap()
         reveal(button("Relevé de bassin"))
         button("Relevé de bassin").tap()
         wait(app.staticTexts["Poids maximum"].firstMatch)
@@ -509,7 +519,8 @@ final class SeancesTests: XCTestCase {
         reveal(app.staticTexts["Records par reps"])
         capture("12-fiche-records")
         back()
-        for _ in 0..<4 where !button("Tapis de course").isHittable { app.swipeDown(velocity: .slow) }
+        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+        reveal(button("Tapis de course"))
         button("Tapis de course").tap()
         wait(app.staticTexts["Distance"].firstMatch)
         reveal(app.buttons["Tout"])
@@ -655,7 +666,7 @@ final class SeancesTests: XCTestCase {
     func testRecordsGrandTexte() {
         for (name, size) in [("normal", "L"), ("grand", "XXXL"), ("tres-grand", "AccessibilityXXXL")] {
             launch(["-hevy-neuf", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
-            for s in ["Routines", "Historique", "Exercices", "Records", "Analyse"] {
+            for s in ["Routines", "Historique", "Records", "Analyse"] {
                 let b = app.buttons[s]
                 wait(b)
                 XCTAssertTrue(app.frame.contains(b.frame), "\(s) dépasse en \(name)")
@@ -683,6 +694,7 @@ final class SeancesTests: XCTestCase {
         wait(text("Dépense prévue"))
         wait(text("sèche −15"))
         wait(button("Type de jour : Auto"))
+        XCTAssertGreaterThan(text("Dépense prévue").frame.minY, app.descendants(matching: .any)["Calories"].firstMatch.frame.minY)
         capture("42-auto-seche")
         let cut = goal()
         XCTAssertNotEqual(cut, 2205)
@@ -723,6 +735,18 @@ final class SeancesTests: XCTestCase {
         choose("Sèche sport 2")
         XCTAssertEqual(goal(), 2205)
         XCTAssertFalse(text("Dépense prévue").exists)
+    }
+
+    func testAutoGrandTexte() {
+        takeOver(["-analyse-essai"])
+        app.buttons["Aujourd'hui"].tap()
+        choose("Auto")
+        wait(text("Dépense prévue"))
+        for size in ["XXXL", "AccessibilityL"] {
+            relaunch(["-analyse-essai", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            wait(text("Dépense prévue"))
+            capture("47-auto-\(size)")
+        }
     }
 
     func testAutoSansMesures() {
@@ -1052,6 +1076,23 @@ final class SeancesTests: XCTestCase {
         let found = shown.waitForExistence(timeout: 10)
         capture("13-ecran-verrouille")
         XCTAssertTrue(found)
+        // iOS demande une fois s'il peut afficher la séance ici
+        if springboard.buttons["Autoriser"].exists {
+            springboard.buttons["Autoriser"].tap()
+            sleep(1)
+            capture("13-ecran-verrouille-autorise")
+        }
+        // Repos passé : la série à faire
+        app.activate()
+        wait(app.buttons["Passer le repos"])
+        app.buttons["Passer le repos"].tap()
+        sleep(1)
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(shown.waitForExistence(timeout: 10))
+        sleep(1)
+        capture("13-ecran-verrouille-serie")
         // Séance abandonnée : plus rien sur l'écran verrouillé
         app.activate()
         wait(app.buttons["Terminer"])

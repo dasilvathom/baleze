@@ -8,12 +8,11 @@ enum GymPage: Hashable {
     case workout(String)
     case workouts
     case exercise(String)
-    case catalog
     case charts
     case month
 }
 
-enum GymSection: String, CaseIterable { case routines = "Routines", history = "Historique", exercises = "Exercices", records = "Records", analysis = "Analyse" }
+enum GymSection: String, CaseIterable { case routines = "Routines", history = "Historique", records = "Records", analysis = "Analyse" }
 
 struct SeancesView: View {
     @Binding var path: [GymPage]
@@ -23,22 +22,16 @@ struct SeancesView: View {
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var catalog: ExerciseCatalog
     @EnvironmentObject private var advice: AdviceStore
-    @State private var creating = false
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    ScreenHeader(title: "Séances") {
-                        if section == .exercises {
-                            RoundButton(symbol: "plus", label: "Créer un exercice", background: Theme.add, foreground: Theme.onAdd) { creating = true }
-                        }
-                    }
+                    ScreenHeader(title: "Séances")
                     sections
                     switch section {
                     case .routines: RoutinesView(path: $path, openSettings: openSettings)
                     case .history: HistoryView(path: $path)
-                    case .exercises: ExercisesView(path: $path)
                     case .records: RecordsView(path: $path)
                     case .analysis: AnalysisView()
                     }
@@ -51,9 +44,6 @@ struct SeancesView: View {
             .navigationDestination(for: GymPage.self) { page in
                 GymDestination(page: page, path: $path, openTargets: openTargets)
             }
-        }
-        .sheet(isPresented: $creating) {
-            ExerciseForm(exercise: nil) { path = [.exercise($0.id)] }
         }
         .task {
             gym.open()
@@ -69,15 +59,9 @@ struct SeancesView: View {
         ViewThatFits(in: .horizontal) {
             choices(GymSection.allCases, .callout)
             choices(GymSection.allCases, .subheadline)
-            choices(GymSection.allCases, .footnote)
-            VStack(spacing: 4) {
-                choices([.routines, .history, .exercises], .callout)
-                choices([.records, .analysis], .callout)
-            }
             VStack(spacing: 4) {
                 choices([.routines, .history], .callout)
-                choices([.exercises, .records], .callout)
-                choices([.analysis], .callout)
+                choices([.records, .analysis], .callout)
             }
             VStack(spacing: 4) { ForEach(GymSection.allCases, id: \.self) { choices([$0], .callout) } }
         }
@@ -91,7 +75,7 @@ struct SeancesView: View {
                 let on = s == section
                 Button { section = s } label: {
                     Text(s.rawValue).font(font.weight(.bold)).lineLimit(1).fixedSize()
-                        .padding(.horizontal, font == .footnote ? 1 : 4)
+                        .padding(.horizontal, 4)
                         .foregroundStyle(on ? Theme.onAction : Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(on ? Theme.action : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -127,7 +111,6 @@ struct GymDestination: View {
         case .workout(let id): WorkoutView(id: id, path: $path)
         case .workouts: AllWorkoutsView(path: $path)
         case .exercise(let id): ExerciseView(id: id, path: $path)
-        case .catalog: CatalogView(path: $path)
         case .charts: ChartsView()
         case .month: MonthView()
         }

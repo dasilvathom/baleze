@@ -16,8 +16,7 @@ struct HomeView: View {
                     Text("L'enregistrement a échoué. Vérifie l'espace libre sur l'iPhone.").font(.footnote).foregroundStyle(Theme.bad)
                 }
                 ScreenHeader(title: title) { dayPicker }
-                if journal.isAuto { autoDetail }
-                CaloriesPanel(eaten: journal.totals.kcal, target: journal.targets.kcal)
+                CaloriesPanel(eaten: journal.totals.kcal, target: journal.targets.kcal) { if journal.isAuto { autoDetail } }
                 gauges
                 BalanceCard(pastRead: pastRead)
                 log
@@ -73,7 +72,7 @@ struct HomeView: View {
         } else if !hasAll {
             VStack(alignment: .leading, spacing: 4) {
                 detail("Il manque tes mesures ou tes pas", "En attendant : \(journal.settings.label(for: journal.day))")
-                Button("Compléter") { completing = true }.font(.subheadline.weight(.bold)).frame(minHeight: 44).padding(.leading, 4)
+                Button("Compléter") { completing = true }.font(.subheadline.weight(.bold)).foregroundStyle(.white).frame(minHeight: 44)
             }
         } else if case .unavailable = steps.state {
             detail("Les pas du jour ne sont pas lisibles", "En attendant : \(journal.settings.label(for: journal.day))")
@@ -82,11 +81,11 @@ struct HomeView: View {
 
     private func detail(_ first: String, _ second: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(first).font(.subheadline.weight(.semibold))
-            Text(second).font(.subheadline).foregroundStyle(Theme.secondary)
+            Text(first).font(.footnote.weight(.semibold))
+            Text(second).font(.footnote)
         }
+        .foregroundStyle(Theme.heroSecondary)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.leading, 4)
         .accessibilityElement(children: .combine)
     }
 
@@ -131,13 +130,24 @@ struct HomeView: View {
 }
 
 /// Calories restantes, et la flamme qui se remplit.
-struct CaloriesPanel: View {
+struct CaloriesPanel<Detail: View>: View {
     let eaten: Double
     let target: Double
+    @ViewBuilder let detail: Detail
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            gauge
+            detail
+        }
+        .padding(.horizontal, 24).padding(.vertical, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.hero, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+    }
+
+    private var gauge: some View {
         let over = eaten > target
-        HStack {
+        return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(over ? "En trop" : "Il reste").font(.headline)
                 Text(abs(target - eaten).shown).font(.figure(size: 100)).foregroundStyle(.white)
@@ -148,8 +158,6 @@ struct CaloriesPanel: View {
             Spacer(minLength: 12)
             FlameGauge(ratio: reached(eaten, target), height: 156)
         }
-        .padding(.horizontal, 24).padding(.vertical, 20)
-        .background(Theme.hero, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Calories")
         .accessibilityValue("\(abs(target - eaten).shown) \(over ? "en trop" : "restantes"), \(eaten.shown) sur \(target.shown)")
