@@ -703,6 +703,8 @@ final class SeancesTests: XCTestCase {
     /// Seulement avec la variante « Santé » de l'app.
     func testSante() throws {
         takeOver()
+        measures()
+        app.buttons["Séances"].tap()
         app.buttons["Séance libre"].tap()
         wait(app.buttons["Ajouter un exercice"])
         app.buttons["Ajouter un exercice"].tap()
