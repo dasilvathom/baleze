@@ -14,7 +14,13 @@ struct RepDBExercise: Codable, Equatable, Identifiable {
     let images: [String]
 
     /// Version des données pour laquelle la table des correspondances a été vérifiée.
-    static let base = URL(string: "https://raw.githubusercontent.com/RepDB/exercise-dataset/15c0273dafab3c84e13dd879d48668c3ad950c68/")!
+    static let base: URL = {
+        #if DEBUG
+        // Essai sans internet : aucune adresse ne répond
+        if ProcessInfo.processInfo.arguments.contains("-sans-internet") { return URL(string: "http://127.0.0.1:9")! }
+        #endif
+        return URL(string: "https://raw.githubusercontent.com/RepDB/exercise-dataset/15c0273dafab3c84e13dd879d48668c3ad950c68/")!
+    }()
 
     static func list(from data: Data) throws -> [RepDBExercise] {
         struct File: Decodable { let exercises: [Raw] }

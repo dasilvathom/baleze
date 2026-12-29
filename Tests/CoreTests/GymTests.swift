@@ -123,7 +123,7 @@ final class GymTests: XCTestCase {
         XCTAssertEqual(entry.sets[1].repMax, 12)
         XCTAssertNil(entry.sets[0].repMax)
         XCTAssertEqual(l.workouts[0].routineID, l.routines[0].id)
-        XCTAssertEqual(l.workouts[0].volumeKg, 800)
+        XCTAssertEqual(l.workouts[0].volumeKg(warmup: true), 800)
         XCTAssertEqual(l.workouts[0].minutes, 60)
     }
 

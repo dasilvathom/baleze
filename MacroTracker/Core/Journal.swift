@@ -18,6 +18,8 @@ struct AppSettings: Codable, Equatable {
     var sex: Sex?
     var birthYear: Int?
     var phase = Phase.cut
+    /// Objectifs liés deux par deux : jour de repos et jour de séance.
+    var pairs: [DayPair] = []
 
     init() {}
 
@@ -37,6 +39,7 @@ struct AppSettings: Codable, Equatable {
         sex = try c.decodeIfPresent(Sex.self, forKey: .sex)
         birthYear = try c.decodeIfPresent(Int.self, forKey: .birthYear)
         phase = try c.decodeIfPresent(Phase.self, forKey: .phase) ?? .cut
+        pairs = (c.readList(.pairs) as [DayPair]).filter { $0.rest != $0.gym }
     }
 
     func targets(for day: DayType) -> Macros { targets[day.rawValue] ?? day.defaultTargets }
@@ -49,6 +52,23 @@ struct AppSettings: Codable, Equatable {
     /// Types de jour qui n'ont pas été supprimés.
     var days: [DayType] { DayType.allCases.filter { !deletedDays.contains($0.rawValue) } }
     var visibleDays: [DayType] { days.filter(isVisible) }
+    /// Paire de cet objectif. Une paire dont un objectif est masqué ne fait rien.
+    func pair(of d: DayType) -> DayPair? { pairs.first { $0.has(d) && isVisible($0.rest) && isVisible($0.gym) } }
+}
+
+struct DayPair: Codable, Equatable, Identifiable {
+    var rest: DayType
+    var gym: DayType
+    var id: String { rest.rawValue }
+    func has(_ d: DayType) -> Bool { rest == d || gym == d }
+}
+
+/// Journée passée à l'objectif de séance, et de quoi revenir en arrière.
+struct DaySwitch: Codable, Equatable {
+    var from: DayType
+    var to: DayType
+    /// Objectifs d'avant, pour un jour passé.
+    var targets: Macros
 }
 
 /// Tout ce que l'app enregistre : le journal du jour, les 7 derniers jours et les réglages.
@@ -60,6 +80,10 @@ struct Journal: Codable, Equatable {
     private(set) var foods: [Food] = []
     private(set) var history: [String: DayRecord] = [:]
     private(set) var settings = AppSettings()
+    /// Jours changés par une séance. Facultatifs : un journal écrit par une version plus ancienne reste lisible, et l'inverse aussi.
+    private(set) var switches: [String: DaySwitch]?
+    /// Dernier jour dont l'objectif du matin a été choisi.
+    private(set) var started: String?
 
     init(today: String) { date = today }
 
@@ -83,11 +107,18 @@ struct Journal: Codable, Equatable {
         history[date] = foods.isEmpty ? nil : DayRecord(day: day, foods: foods, targets: targets)
         let start = DateKey.adding(-Self.historyDays, to: date)
         history = history.filter { $0.key >= start && $0.key <= date }
+        if let s = switches { switches = s.filter { $0.key >= start && $0.key <= date } }
     }
 
     // MARK: Journal du jour
 
-    mutating func setDay(_ newDay: DayType) { day = newDay; sync() }
+    /// Choix à la main : une séance supprimée ensuite n'y touche plus.
+    mutating func setDay(_ newDay: DayType) {
+        day = newDay
+        switches?[date] = nil
+        started = date
+        sync()
+    }
 
     mutating func add(name: String, macros: Macros) {
         foods.append(Food(name: name, macros: macros))
@@ -100,6 +131,58 @@ struct Journal: Codable, Equatable {
     }
 
     mutating func clearDay() { foods = []; sync() }
+
+    // MARK: Objectifs liés
+
+    /// Une fois par jour : objectif de séance si une routine est prévue, sinon de repos. Sans paire, rien ne bouge.
+    mutating func startDay(planned: Bool) {
+        guard started != date else { return }
+        started = date
+        if let p = settings.pair(of: day) { day = planned ? p.gym : p.rest }
+        sync()
+    }
+
+    private func objective(on key: String) -> DayType? { key == date ? day : history[key]?.day }
+
+    /// Changement qu'une séance de ce jour ferait. nil si rien ne bouge.
+    func change(on key: String) -> DaySwitch? {
+        guard let d = objective(on: key), let p = settings.pair(of: d), p.rest == d else { return nil }
+        return DaySwitch(from: d, to: p.gym, targets: key == date ? targets : history[key]?.targets ?? settings.targets(for: d))
+    }
+
+    mutating func sessionDone(on key: String) {
+        guard let c = change(on: key) else { return }
+        switches = (switches ?? [:]).merging([key: c]) { $1 }
+        put(c.to, settings.targets(for: c.to), on: key)
+    }
+
+    /// Plus aucune séance ce jour-là : retour à l'objectif d'avant.
+    mutating func sessionsGone(on key: String) {
+        guard let s = switches?[key] else { return }
+        switches?[key] = nil
+        guard objective(on: key) == s.to, !settings.deletedDays.contains(s.from.rawValue) else { return }
+        put(s.from, s.targets, on: key)
+    }
+
+    private mutating func put(_ d: DayType, _ t: Macros, on key: String) {
+        if key == date {
+            day = d
+        } else {
+            history[key]?.day = d
+            history[key]?.targets = t
+        }
+        sync()
+    }
+
+    /// Lie deux objectifs. Chacun n'est que dans une paire.
+    mutating func link(rest: DayType, gym: DayType, replacing old: DayPair? = nil) {
+        guard rest != gym else { return }
+        let new = DayPair(rest: rest, gym: gym), at = settings.pairs.firstIndex { $0 == old }
+        if let at { settings.pairs[at] = new } else { settings.pairs.append(new) }
+        settings.pairs.removeAll { $0 != new && ($0.has(rest) || $0.has(gym)) }
+    }
+
+    mutating func unlink(_ p: DayPair) { settings.pairs.removeAll { $0 == p } }
 
     // MARK: Réglages
 
@@ -116,6 +199,7 @@ struct Journal: Codable, Equatable {
     mutating func deleteDay(_ d: DayType) {
         guard settings.days.contains(where: { $0 != d }) else { return }
         settings.deletedDays.insert(d.rawValue)
+        settings.pairs.removeAll { $0.has(d) }
         // Il ne restait que des types masqués : on en réaffiche un
         if settings.visibleDays.isEmpty, let first = settings.days.first { settings.hiddenDays.remove(first.rawValue) }
         if day == d, let first = settings.visibleDays.first { day = first; sync() }

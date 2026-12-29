@@ -250,13 +250,13 @@ struct Workout: Codable, Equatable, Identifiable {
     }
 
     var minutes: Int { Int((end.timeIntervalSince(start) / 60).rounded()) }
-    var setCount: Int { entries.reduce(0) { $0 + $1.sets.count } }
-    /// Poids × reps de toutes les séries, en kg.
-    var volumeKg: Double { entries.reduce(0) { $0 + $1.volumeKg } }
+    func setCount(warmup: Bool) -> Int { entries.reduce(0) { $0 + (warmup ? $1.sets : $1.workingSets).count } }
+    /// Poids × reps, en kg.
+    func volumeKg(warmup: Bool) -> Double { entries.reduce(0) { $0 + $1.volumeKg(warmup: warmup) } }
 }
 
 extension ExerciseEntry {
-    var volumeKg: Double { sets.reduce(0) { $0 + max($1.weightKg ?? 0, 0) * max($1.reps ?? 0, 0) } }
+    func volumeKg(warmup: Bool) -> Double { (warmup ? sets : workingSets).reduce(0) { $0 + max($1.weightKg ?? 0, 0) * max($1.reps ?? 0, 0) } }
 }
 
 /// Séances, routines et exercices. Enregistré dans un seul fichier, à part du journal :
@@ -274,6 +274,7 @@ struct GymLibrary: Codable, Equatable {
     var deletedHevy: Set<String> = []
     /// Date de la dernière reprise complète. nil : jamais faite.
     var imported: Date?
+    var settings = GymSettings()
 
     init() {}
 
@@ -286,6 +287,7 @@ struct GymLibrary: Codable, Equatable {
         workouts = c.readList(.workouts)
         deletedHevy = Set(c.readList(.deletedHevy) as [String])
         imported = c.read(.imported)
+        settings = c.read(.settings) ?? GymSettings()
     }
 
     func exercise(_ id: String) -> Exercise? { exercises.first { $0.id == id } }
@@ -346,6 +348,8 @@ struct GymLibrary: Codable, Equatable {
         var w = w
         w.edited = true
         if let i = workouts.firstIndex(where: { $0.id == w.id }) { workouts[i] = w } else { workouts.append(w) }
+        // La même séance notée aussi dans Hevy : celle de Balèze suffit
+        if w.hevy == nil { workouts.removeAll { $0.hevy != nil && !$0.edited && GymOverlap.same($0.start, $0.end, w.start, w.end) } }
         workouts.sort { $0.start > $1.start }
     }
 

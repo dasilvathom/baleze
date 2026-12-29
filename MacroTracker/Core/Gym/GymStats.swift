@@ -61,18 +61,18 @@ extension GymLibrary {
     func newEntry(_ exerciseID: String) -> ExerciseEntry {
         let known = routines.flatMap(\.entries).last { $0.exerciseID == exerciseID }, last = times(of: exerciseID).first?.entry
         let sets = known?.sets ?? last?.workingSets ?? []
-        return ExerciseEntry(exerciseID: exerciseID, note: known?.note ?? "", restSeconds: known?.restSeconds ?? last?.restSeconds,
+        return ExerciseEntry(exerciseID: exerciseID, note: known?.note ?? "", restSeconds: known == nil ? last?.restSeconds ?? usualRest(exerciseID) : known?.restSeconds,
                              sets: sets.isEmpty ? (0..<3).map { _ in LoggedSet() } : sets.map(\.copy))
     }
 
-    /// Séries par muscle principal, sans l'échauffement, de la plus travaillée à la moins travaillée.
+    /// Séries par muscle principal, de la plus travaillée à la moins travaillée.
     func setsByMuscle(in interval: DateInterval) -> [(muscle: String, sets: Int)] {
         let muscles = Dictionary(exercises.map { ($0.id, $0.muscle) }, uniquingKeysWith: { a, _ in a })
         var count: [String: Int] = [:]
         for w in workouts where w.start >= interval.start && w.start < interval.end {
             for e in w.entries {
                 let m = muscles[e.exerciseID] ?? .other
-                if m != .cardio && m != .other { count[m.label, default: 0] += e.workingSets.count }
+                if m != .cardio && m != .other { count[m.label, default: 0] += (settings.countsWarmup ? e.sets : e.workingSets).count }
             }
         }
         let order = Muscle.allCases.map(\.label)

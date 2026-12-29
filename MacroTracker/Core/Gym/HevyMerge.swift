@@ -144,6 +144,8 @@ extension GymLibrary {
                 workout.id = workouts[i].id
                 workouts[i] = workout
             } else {
+                // Déjà notée dans Balèze
+                if workouts.contains(where: { $0.hevy == nil && GymOverlap.same($0.start, $0.end, w.start, w.end) }) { continue }
                 places[w.id] = workouts.count
                 workouts.append(workout)
             }
@@ -166,22 +168,44 @@ extension Workout {
     }
 }
 
+/// Une séance notée à la fois dans Balèze et dans Hevy.
+enum GymOverlap {
+    /// Vrai si les deux ont en commun plus de la moitié de la plus courte. Deux séances qui se suivent restent deux séances.
+    static func same(_ a: Date, _ aEnd: Date, _ b: Date, _ bEnd: Date) -> Bool {
+        let shared = min(aEnd, bEnd).timeIntervalSince(max(a, b)), shorter = min(aEnd.timeIntervalSince(a), bEnd.timeIntervalSince(b))
+        return shorter > 0 ? shared > shorter / 2 : shared >= 0
+    }
+}
+
 /// Ce que Balèze change aux séances lues dans Hevy avant de compter leurs calories.
 struct SessionChanges: Equatable {
     /// Séances modifiées ou créées dans Balèze.
     var own: [GymSession] = []
     var deleted: Set<String> = []
+    /// Parmi `own`, celles faites dans Balèze, inconnues de Hevy.
+    var native: Set<String> = []
+    /// Séances récentes de Balèze, pour quand Hevy ne répond pas ou n'est pas connecté.
+    var known: [GymSession] = []
 
-    /// Chaque séance une seule fois : celle de Balèze remplace celle de Hevy.
+    /// Chaque séance une seule fois : celle de Balèze remplace celle de Hevy, qu'elle ait le même identifiant
+    /// ou qu'elle ait été notée dans les deux apps au même moment.
     func apply(to hevy: [GymSession]) -> [GymSession] {
         var seen = deleted
-        return (own + hevy).filter { seen.insert($0.id).inserted }
+        let mine = own.filter { native.contains($0.id) }
+        return (own + hevy).filter { s in
+            guard seen.insert(s.id).inserted else { return false }
+            return native.contains(s.id) || !mine.contains { GymOverlap.same($0.start, $0.end, s.start, s.end) }
+        }
     }
 }
 
 extension GymLibrary {
-    var sessionChanges: SessionChanges {
+    var sessionChanges: SessionChanges { sessionChanges() }
+
+    func sessionChanges(now: Date = Date()) -> SessionChanges {
         let byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return SessionChanges(own: workouts.filter { $0.edited || $0.hevy == nil }.map { $0.session(byID) }, deleted: deletedHevy)
+        return SessionChanges(own: workouts.filter { $0.edited || $0.hevy == nil }.map { $0.session(byID) }, deleted: deletedHevy,
+                              native: Set(workouts.filter { $0.hevy == nil }.map(\.id)),
+                              known: workouts.filter { $0.start > now.addingTimeInterval(-Double(Activity.days + 2) * 86400) }.map { $0.session(byID) })
     }
 }
