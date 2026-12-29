@@ -23,6 +23,7 @@ enum DemoHevy {
         }
         _ = HevyKey.save(key)
         HevyClient.network = { try answer($0) }
+        if arguments.contains("-hevy-neuf") { UserDefaults.standard.removeObject(forKey: "dossiers-ouverts-essai") }
         DemoGitHub.install(arguments)
         if arguments.contains("-hevy-neuf") { for url in [file.url, live.url, journal, health] { try? FileManager.default.removeItem(at: url) } }
     }

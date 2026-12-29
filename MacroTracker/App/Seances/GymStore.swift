@@ -11,6 +11,8 @@ final class GymStore: ObservableObject {
     @Published private(set) var importing: Double?
     @Published private(set) var importError: String?
     @Published var saveFailed = false
+    /// Dossiers de routines ouverts dans la liste. Un choix d'affichage : il reste sur cet iPhone.
+    @Published private(set) var openFolders = Set(UserDefaults.standard.stringArray(forKey: GymStore.foldersKey) ?? [])
     /// Faux si le fichier existe et n'a pas pu être ouvert : rien n'est alors écrit par-dessus.
     @Published private(set) var isOpen = false
     /// Tirés de la bibliothèque une fois par changement, car les listes s'en servent à chaque ligne.
@@ -78,6 +80,18 @@ final class GymStore: ObservableObject {
             if let routine { l.save(routine) }
         }
         return flush()
+    }
+
+    static var foldersKey: String {
+        #if DEBUG
+        if DemoHevy.isOn { return "dossiers-ouverts-essai" }
+        #endif
+        return "dossiers-ouverts"
+    }
+
+    func setFolder(_ id: String, open: Bool) {
+        if open { openFolders.insert(id) } else { openFolders.remove(id) }
+        UserDefaults.standard.set(openFolders.sorted(), forKey: Self.foldersKey)
     }
 
     /// Bibliothèque venue d'une sauvegarde. Faux si elle n'a pas pu être enregistrée : l'ancienne reste.

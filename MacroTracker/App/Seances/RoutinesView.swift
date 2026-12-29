@@ -33,10 +33,12 @@ struct RoutinesView: View {
             }
             if library.routines.isEmpty && library.folders.isEmpty { Note("Aucune routine.") }
             ForEach(library.folders) { f in
-                folder(f)
-                let list = library.routines.filter { $0.folderID == f.id }
-                if list.isEmpty { Note("Dossier vide") }
-                ForEach(list, content: row)
+                let list = library.routines.filter { $0.folderID == f.id }, isOpen = gym.openFolders.contains(f.id)
+                folder(f, list.count, isOpen)
+                if isOpen {
+                    if list.isEmpty { Note("Dossier vide") }
+                    ForEach(list, content: row)
+                }
             }
             if !library.folders.isEmpty && !library.looseRoutines.isEmpty { heading("Sans dossier").frame(minHeight: 36) }
             ForEach(library.looseRoutines, content: row)
@@ -86,15 +88,27 @@ struct RoutinesView: View {
         Text(text).font(.subheadline.weight(.bold)).foregroundStyle(Theme.secondary).accessibilityAddTraits(.isHeader)
     }
 
-    private func folder(_ f: RoutineFolder) -> some View {
-        HStack {
-            heading(f.name)
-            Spacer()
+    private func folder(_ f: RoutineFolder, _ count: Int, _ isOpen: Bool) -> some View {
+        HStack(spacing: 0) {
+            Button { withAnimation(.easeInOut(duration: 0.2)) { gym.setFolder(f.id, open: !isOpen) } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).rotationEffect(.degrees(isOpen ? 90 : 0)).frame(width: 14)
+                    Text(f.name).font(.subheadline.weight(.bold)).multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    if !isOpen { Text("\(count)").font(.subheadline) }
+                }
+                .foregroundStyle(Theme.secondary)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(f.name), \(count) routine\(count > 1 ? "s" : "")")
+            .accessibilityValue(isOpen ? "ouvert" : "fermé")
             Menu {
                 Button("Renommer", systemImage: "pencil") { name = f.name; naming = .rename(f) }
                 Button("Supprimer", systemImage: "trash", role: .destructive) { deleting = f }
             } label: {
-                Image(systemName: "ellipsis").foregroundStyle(Theme.secondary).frame(width: 44, height: 36, alignment: .trailing).contentShape(Rectangle())
+                Image(systemName: "ellipsis").foregroundStyle(Theme.secondary).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
             }
             .accessibilityLabel("Dossier \(f.name)")
         }
@@ -241,7 +255,11 @@ struct RoutineView: View {
                 Menu {
                     Button("Renommer", systemImage: "pencil") { (name, detail) = (r.name, r.detail); renaming = true }
                     if !gym.library.folders.isEmpty {
-                        Picker("Dossier", selection: Binding(get: { gym.library.folders.contains { $0.id == r.folderID } ? r.folderID : nil }, set: { f in change { $0.folderID = f } })) {
+                        Picker("Dossier", selection: Binding(get: { gym.library.folders.contains { $0.id == r.folderID } ? r.folderID : nil }, set: { f in
+                            change { $0.folderID = f }
+                            // Rangée dans un dossier fermé, elle semblerait disparue
+                            if let f { gym.setFolder(f, open: true) }
+                        })) {
                             Text("Sans dossier").tag(String?.none)
                             ForEach(gym.library.folders) { Text($0.name).tag(String?.some($0.id)) }
                         }

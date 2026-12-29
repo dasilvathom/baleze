@@ -52,7 +52,7 @@ L'app lit chez Hevy tes séances du jour et celles des 30 derniers jours (les 7 
 
 L'onglet Séances a trois parties :
 
-- Routines : dossiers, jour prévu, exercices, séries, poids, fourchette de répétitions, repos, supersets et notes. La carte « Prochaine séance » suit les jours prévus.
+- Routines : dossiers (fermés au départ, un toucher les ouvre ou les ferme), jour prévu, exercices, séries, poids, fourchette de répétitions, repos, supersets et notes. La carte « Prochaine séance » suit les jours prévus.
 - Historique : toutes les séances, à modifier ou supprimer, et les séries par muscle de la semaine.
 - Exercices : ceux que tu as faits d'abord, puis toute la liste, avec recherche et filtres.
 

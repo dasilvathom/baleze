@@ -46,6 +46,14 @@ final class SeancesTests: XCTestCase {
         wait(button("Prochaine séance"), 15)
     }
 
+    private func folder(_ name: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND value IN {'ouvert', 'fermé'}", name)).firstMatch }
+
+    private func openFolder(_ name: String = "Salle") {
+        let f = folder(name)
+        wait(f)
+        if f.value as? String == "fermé" { reveal(f); f.tap() }
+    }
+
     private func measures() {
         // Le poids sert à estimer les calories de chaque séance
         app.buttons["Réglages"].tap()
@@ -90,6 +98,7 @@ final class SeancesTests: XCTestCase {
         capture("02-routines")
         XCTAssertFalse(app.buttons["Reprendre mes séances et routines"].exists)
 
+        openFolder()
         button("Haut du corps, Pecs et dos").tap()
         wait(app.navigationBars["Haut du corps"])
         capture("03-routine")
@@ -241,6 +250,7 @@ final class SeancesTests: XCTestCase {
         back()
         app.buttons["Séances"].tap()
 
+        openFolder()
         reveal(button("Bas du corps, "))
         button("Bas du corps, ").tap()
         wait(text("Sèche sport"))
@@ -502,6 +512,7 @@ final class SeancesTests: XCTestCase {
 
     func testConseilDePoids() {
         takeOver()
+        openFolder()
         reveal(button("Corps entier, "))
         button("Corps entier, ").tap()
         reveal(app.buttons["Commencer"])
@@ -546,6 +557,43 @@ final class SeancesTests: XCTestCase {
         XCTAssertEqual(setting.value as? String, "0")
     }
 
+    func testDossiersDeRoutines() {
+        takeOver()
+        // Fermés au départ, avec leur nombre de routines
+        wait(folder("Salle, 3 routines"))
+        XCTAssertEqual(folder("Salle").value as? String, "fermé")
+        XCTAssertEqual(folder("Maison, 1 routine").value as? String, "fermé")
+        XCTAssertFalse(button("Haut du corps, ").exists)
+        capture("25-dossiers-fermes")
+        folder("Salle").tap()
+        wait(button("Haut du corps, "))
+        XCTAssertEqual(folder("Salle").value as? String, "ouvert")
+        XCTAssertFalse(button("Cardio maison, ").exists)
+        capture("26-dossier-ouvert")
+
+        // Rangée dans un dossier fermé : il s'ouvre
+        button("Haut du corps, ").tap()
+        app.buttons["Modifier la routine"].tap()
+        button("Dossier").tap()
+        app.buttons["Maison"].firstMatch.tap()
+        sleep(1)
+        back()
+        wait(folder("Maison, 2 routines"))
+        XCTAssertEqual(folder("Maison").value as? String, "ouvert")
+        XCTAssertTrue(button("Cardio maison, ").exists)
+
+        // Le choix reste après une fermeture complète
+        reveal(folder("Salle"))
+        folder("Salle").tap()
+        launch()
+        wait(folder("Maison, 2 routines"))
+        XCTAssertEqual(folder("Maison").value as? String, "ouvert")
+        XCTAssertEqual(folder("Salle, 2 routines").value as? String, "fermé")
+        reveal(app.buttons["Dossier Salle"])
+        app.buttons["Dossier Salle"].tap()
+        wait(app.buttons["Renommer"])
+    }
+
     // MARK: Lien Claude et sauvegarde
 
     private func openLink() {
@@ -581,6 +629,7 @@ final class SeancesTests: XCTestCase {
         // Claude change une routine : elle arrive à l'ouverture
         relaunch(["-github-claude"])
         app.buttons["Séances"].tap()
+        openFolder()
         wait(text("par Claude"))
         capture("04-routine-de-claude")
 
