@@ -429,7 +429,7 @@ final class ClaudeTests: XCTestCase {
     }
 
     func testGrosseSauvegarde() async throws {
-        library.workouts = (0..<2500).map { workout("w\($0)", start.addingTimeInterval(Double(-$0) * 86400)) }
+        library.workouts = (0..<4000).map { workout("w\($0)", start.addingTimeInterval(Double(-$0) * 86400)) }
         try await backUp()
         XCTAssertGreaterThan(hub.files[RepoBackup.path]!.0.count, 1_000_000)
         // Lecture par le contenu brut, puis reconnue comme identique
@@ -439,7 +439,7 @@ final class ClaudeTests: XCTestCase {
         XCTAssertEqual(hub.saved.count, 1)
         let all = try await backups.versions()
         let read = try await backups.read(all[0])
-        XCTAssertEqual(read.bibliotheque.workouts.count, 2500)
+        XCTAssertEqual(read.bibliotheque.workouts.count, 4000)
     }
 
     func testVersionsEtFichierAbime() async throws {
