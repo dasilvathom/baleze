@@ -139,6 +139,17 @@ final class ClaudeStore: ObservableObject {
         if again { again = false; syncSoon() }
     }
 
+    /// Tout ce qui attend, tout de suite. Vrai si le dépôt est à jour.
+    func sendAll() async -> Bool {
+        waiting?.cancel()
+        waiting = nil
+        await backUp()
+        for _ in 0..<100 where working { try? await Task.sleep(nanoseconds: 200_000_000) }
+        guard linked, !working, backupError == nil, !state.backup.waits else { return false }
+        await sync()
+        return error == nil
+    }
+
     func setBackup(_ on: Bool) {
         state.backup.isOff = !on
         backupError = nil

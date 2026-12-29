@@ -18,6 +18,7 @@ struct SeancesView: View {
     @Binding var path: [GymPage]
     @Binding var section: GymSection
     let openTargets: () -> Void
+    let openLink: () -> Void
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var catalog: ExerciseCatalog
     @EnvironmentObject private var advice: AdviceStore
@@ -32,7 +33,7 @@ struct SeancesView: View {
                     case .routines: RoutinesView(path: $path)
                     case .history: HistoryView(path: $path)
                     case .records: RecordsView(path: $path)
-                    case .analysis: AnalysisView()
+                    case .analysis: AnalysisView(openLink: openLink)
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)

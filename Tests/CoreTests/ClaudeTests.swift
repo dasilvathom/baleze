@@ -475,4 +475,75 @@ final class ClaudeTests: XCTestCase {
         XCTAssertEqual(plan().delete, ["w1"])
         XCTAssertTrue(plan().save.isEmpty)
     }
+
+    // MARK: Nouvelle analyse
+
+    func testAdresseDeLaTache() {
+        let good = "https://api.anthropic.com/v1/claude_code/routines/trig_abc123/fire"
+        XCTAssertEqual(AnalysisCall.address(" \(good)\n")?.absoluteString, good)
+        for bad in ["http://api.anthropic.com/v1/claude_code/routines/trig_a/fire", "https://api.anthropic.com.exemple.fr/v1/claude_code/routines/trig_a/fire", "https://exemple.fr/v1/claude_code/routines/trig_a/fire",
+                    "https://api.anthropic.com@exemple.fr/v1/claude_code/routines/trig_a/fire", "https://a:b@api.anthropic.com/v1/claude_code/routines/trig_a/fire", "https://api.anthropic.com:8443/v1/claude_code/routines/trig_a/fire",
+                    good + "?a=b", good + "#a", good + "/", "https://api.anthropic.com/v1/claude_code/routines/trig_a/../b/fire", "https://api.anthropic.com/v1/messages", "trig_a", ""] {
+            XCTAssertNil(AnalysisCall.address(bad), bad)
+        }
+        XCTAssertEqual(AnalysisCall.key(" sk-ant-oat01-a_b-c "), "sk-ant-oat01-a_b-c")
+        for bad in ["", "essai", "sk-ant-a b", "sk-ant-a\nX: y"] { XCTAssertNil(AnalysisCall.key(bad)) }
+    }
+
+    func testAppelDeLaTache() async {
+        let url = AnalysisCall.address("https://api.anthropic.com/v1/claude_code/routines/trig_a/fire")!, now = Date(timeIntervalSince1970: 1_800_000_000)
+        var sent: [URLRequest] = []
+        func result(_ answer: @escaping () throws -> (Int, String?)) async -> CallError? {
+            do { try await AnalysisCall(url: url, key: "sk-ant-essai", fetch: { sent.append($0); return try answer() }).fire(now: now); return nil } catch { return error as? CallError }
+        }
+        let ok = await result { (200, nil) }
+        XCTAssertNil(ok)
+        XCTAssertEqual(sent[0].httpMethod, "POST")
+        XCTAssertNil(sent[0].httpBody, "aucune donnée personnelle")
+        XCTAssertEqual(sent[0].value(forHTTPHeaderField: "Authorization"), "Bearer sk-ant-essai")
+        XCTAssertEqual(sent[0].value(forHTTPHeaderField: "anthropic-version"), "2023-06-01")
+        // 302 : la redirection n'est pas suivie, c'est une erreur
+        for (code, e) in [(302, CallError.down), (400, .paused), (401, .refusedKey), (403, .refusedKey), (404, .notFound), (500, .down), (503, .down)] {
+            let found = await result { (code, nil) }
+            XCTAssertEqual(found, e, "\(code)")
+        }
+        let later = await result { (429, "600") }, dated = await result { (429, "Fri, 15 Jan 2027 08:10:00 GMT") }
+        XCTAssertEqual(later, .tooMany(now.addingTimeInterval(600)))
+        XCTAssertEqual(dated, .tooMany(now.addingTimeInterval(600)))
+        sent = []
+        let late = await result { throw URLError(.timedOut) }, cut = await result { throw URLError(.networkConnectionLost) }, off = await result { throw URLError(.notConnectedToInternet) }
+        XCTAssertEqual([late, cut, off], [.unsure, .unsure, .offline])
+        XCTAssertEqual(sent.count, 3, "un seul essai à chaque fois")
+        for e in [CallError.badAddress, .badKey, .refusedKey, .unsure, .down] { XCTAssertFalse(e.localizedDescription.contains("sk-ant-essai")) }
+    }
+
+    func testAvisDemande() throws {
+        func file(_ t: String) -> Data { Data(#"{"format":1,"date":"2026-12-29","situation":[{"titre":"\#(t)","texte":"","etat":"info"}],"courtTerme":[],"moyenTerme":[]}"#.utf8) }
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        var i = AdviceInbox(repo: "a/b")
+        XCTAssertFalse(i.receive(file("Ancien"), today: "2026-12-29"))
+        XCTAssertTrue(i.ask(t0))
+        XCTAssertFalse(i.ask(t0.addingTimeInterval(1)), "double appui")
+        // App fermée puis rouverte
+        i = try JSONDecoder().decode(AdviceInbox.self, from: JSONEncoder().encode(i))
+        XCTAssertTrue(i.waits(t0.addingTimeInterval(1199)))
+        XCTAssertFalse(i.ask(t0.addingTimeInterval(1199)))
+        // Le même avis n'est pas la réponse attendue
+        XCTAssertFalse(i.receive(file("Ancien"), today: "2026-12-29"))
+        XCTAssertTrue(i.waits(t0))
+        XCTAssertTrue(i.receive(file("Neuf"), today: "2026-12-29"))
+        XCTAssertNil(i.asked)
+        // 20 minutes sans rien : on peut redemander
+        XCTAssertTrue(i.ask(t0))
+        XCTAssertFalse(i.waits(t0.addingTimeInterval(1200)))
+        XCTAssertTrue(i.ask(t0.addingTimeInterval(1200)))
+        // Premier avis du dépôt, mais demandé : annoncé
+        var first = AdviceInbox(repo: "a/b")
+        _ = first.ask(t0)
+        XCTAssertTrue(first.receive(file("Neuf"), today: "2026-12-29"))
+        XCTAssertEqual(AdviceInbox.next(after: t0, waits: true), t0.addingTimeInterval(120))
+        // Fichier d'une version d'avant
+        let old = try JSONDecoder().decode(AdviceInbox.self, from: Data(#"{"repo":"a/b","started":true,"isNew":false}"#.utf8))
+        XCTAssertNil(old.asked)
+    }
 }

@@ -12,6 +12,9 @@ struct AdviceInbox: Codable, Equatable {
     var isNew = false
     /// Pourquoi le dernier fichier a été refusé. L'avis d'avant reste affiché.
     var problem: String?
+    /// Analyse demandée, pas encore reçue. Écrit avant l'appel : fermer l'app ne permet pas d'en lancer deux.
+    private(set) var asked: Date?
+    static let patience = 20.0 * 60
 
     init(repo: String? = nil) { self.repo = repo }
 
@@ -24,20 +27,33 @@ struct AdviceInbox: Codable, Equatable {
             problem = nil
             advice = a
             guard a != last else { return false }
+            // Un avis demandé est toujours une nouvelle
+            isNew = started || asked != nil
             last = a
-            isNew = started
-            return started
+            asked = nil
+            return isNew
         } catch {
             problem = error.localizedDescription
             return false
         }
     }
 
+    /// Une analyse demandée peut encore arriver.
+    func waits(_ now: Date) -> Bool { asked.map { now.timeIntervalSince($0) < Self.patience } ?? false }
+    /// Faux si une analyse est déjà en cours : elle n'est pas demandée deux fois.
+    mutating func ask(_ now: Date) -> Bool {
+        guard !waits(now) else { return false }
+        asked = now
+        return true
+    }
+    mutating func forgetAsk() { asked = nil }
+
     /// Texte de la notification : le premier point à court terme, sinon le premier tout court.
     var headline: String { advice.flatMap { $0.courtTerme.first ?? $0.situation.first ?? $0.moyenTerme.first }?.titre ?? "" }
 
     /// Prochaine lecture en arrière-plan. Le dimanche soir, juste après l'avis de la semaine puis toutes les demi-heures.
-    static func next(after now: Date) -> Date {
+    static func next(after now: Date, waits: Bool = false) -> Date {
+        if waits { return now.addingTimeInterval(120) }
         let c = GymWeek.calendar, usual = now.addingTimeInterval(6 * 3600)
         let days = 7 - GymWeek.weekday(now)
         guard let sunday = c.date(byAdding: .day, value: days, to: now), let evening = c.date(bySettingHour: 19, minute: 50, second: 0, of: sunday) else { return usual }

@@ -2,6 +2,9 @@ import SwiftUI
 
 /// Où il en est et quoi faire : l'avis de Claude s'il y en a un, puis le calcul de l'iPhone.
 struct AnalysisView: View {
+    /// Réglages > Lien Claude.
+    let openLink: () -> Void
+    @EnvironmentObject private var link: ClaudeStore
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
     @EnvironmentObject private var gym: GymStore
@@ -20,7 +23,7 @@ struct AnalysisView: View {
         if ClaudeAdvice.isOn { claude }
         Group {
             if let a = analysis {
-                if advice.inbox.advice != nil { heading("Calcul de l'iPhone") }
+                if ClaudeAdvice.isOn { heading("Calcul de l'iPhone") }
                 part("Situation actuelle", a.now)
                 part("À court terme", a.short, "cette semaine")
                 part("À moyen terme", a.medium, "4 à 8 semaines")
@@ -40,13 +43,16 @@ struct AnalysisView: View {
 
     @ViewBuilder private var claude: some View {
         Group {
-            if let a = advice.inbox.advice {
-                HStack(spacing: 8) {
-                    heading("Avis de Claude")
+            HStack(spacing: 8) {
+                heading("Avis de Claude")
+                if let a = advice.inbox.advice {
                     if a.isOld(today: store.journal.date) { StatePill(text: "Ancien", good: false) }
                     Spacer(minLength: 8)
                     Text(DateKey.date(a.date).map { GymDate.text($0, "dMMMM") } ?? a.date).font(.subheadline).foregroundStyle(Theme.secondary)
                 }
+            }
+            newAnalysis
+            if let a = advice.inbox.advice {
                 part("Situation actuelle", ClaudeAdvice.points(a.situation))
                 part("À court terme", ClaudeAdvice.points(a.courtTerme), "cette semaine")
                 part("À moyen terme", ClaudeAdvice.points(a.moyenTerme), "4 à 8 semaines")
@@ -56,6 +62,25 @@ struct AnalysisView: View {
         .onAppear { advice.markRead(); advice.askPermission() }
         .onChange(of: advice.inbox.isNew) { if $0 && phase == .active { advice.markRead() } }
         .onChange(of: phase) { if $0 == .active { advice.markRead() } }
+    }
+
+    @ViewBuilder private var newAnalysis: some View {
+        let busy = advice.isSending || advice.isWaiting
+        Button {
+            guard advice.canAsk, link.linked else { return openLink() }
+            advice.askPermission()
+            Task {
+                follow.update(store, steps, gym)
+                await advice.ask { await link.sendAll() }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if busy { ProgressView() }
+                Text(advice.isSending ? "Envoi de tes données…" : busy ? "Analyse en cours" : "Nouvelle analyse")
+            }
+        }
+        .buttonStyle(WideButton(background: Theme.card, foreground: busy ? Theme.secondary : Theme.ink, height: 50)).disabled(busy)
+        if let e = advice.askError { Text(e).font(.subheadline).foregroundStyle(Theme.bad).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
     }
 
     // MARK: Blocs

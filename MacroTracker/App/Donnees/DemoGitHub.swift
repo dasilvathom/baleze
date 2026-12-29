@@ -4,6 +4,7 @@ import UIKit
 /// Faux dépôt privé pour les tests d'écran, gardé dans un fichier du simulateur. Rien ne part sur internet.
 /// - « -github-claude » : Claude vient de renommer la première routine
 /// - « -github-garde » : avec « -essai-neuf », l'app est neuve mais le dépôt reste
+/// - « -analyse-coupee », « -analyse-trop », « -analyse-lente » : réponses de la fausse tâche Claude
 /// - « -github-invalide » : routines.json est coupé
 enum DemoGitHub {
     static let state = URL.applicationSupportDirectory.appendingPathComponent("lien-essai.json")
@@ -22,6 +23,7 @@ enum DemoGitHub {
         return (try? JSONSerialization.data(withJSONObject: o)) ?? Data()
     }
     private static var files: [String: Data] = [:]
+    private static var calls = 0
     /// Anciennes sauvegardes.
     private static let old = URL.applicationSupportDirectory.appendingPathComponent("depot-versions-essai.json")
     private struct Saved: Codable { var id: String; var date: Date; var data: Data }
@@ -31,6 +33,7 @@ enum DemoGitHub {
         if arguments.contains("-essai-neuf") {
             for url in [state, advice, URL.applicationSupportDirectory.appendingPathComponent("avant-restauration-essai.json")] + (arguments.contains("-github-garde") ? [] : [file, old]) { try? FileManager.default.removeItem(at: url) }
             secret.delete()
+            for a in ["analyse-essai-adresse", "analyse-essai-cle"] { Secret(service: "Claude", account: a).delete() }
         }
         files = (try? JSONDecoder().decode([String: Data].self, from: Data(contentsOf: file))) ?? [:]
         saved = (try? JSONDecoder().decode([Saved].self, from: Data(contentsOf: old))) ?? []
@@ -42,6 +45,21 @@ enum DemoGitHub {
         if arguments.contains("-avis-ancien") { files[ClaudeAdvice.path] = adviceFile("Reviens à ton objectif", daysAgo: 20) }
         if arguments.contains("-avis-nouveau") { files[ClaudeAdvice.path] = adviceFile("Pèse-toi trois matins") }
         if arguments.contains("-avis-invalide") { files[ClaudeAdvice.path] = Data("{\"format\": 1".utf8) }
+        // Fausse tâche Claude : l'avis arrive 6 secondes après l'appel
+        AdviceStore.pace = 2
+        AnalysisCall.network = { r in
+            if arguments.contains("-analyse-coupee") { throw URLError(.timedOut) }
+            if r.value(forHTTPHeaderField: "Authorization") != "Bearer sk-ant-oat01-essai" { return (401, nil) }
+            if arguments.contains("-analyse-trop") { return (429, "3600") }
+            if !arguments.contains("-analyse-lente") {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 6_000_000_000)
+                    calls += 1
+                    files[ClaudeAdvice.path] = adviceFile("Nouvelle analyse numéro \(calls)")
+                }
+            }
+            return (200, nil)
+        }
         RepoClient.network = { r in
             if arguments.contains("-sans-internet") { throw URLError(.notConnectedToInternet) }
             return try await answer(r)

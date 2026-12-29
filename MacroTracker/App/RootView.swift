@@ -43,7 +43,7 @@ struct RootView: View {
             Group {
                 switch tab {
                 case .today: HomeView(pastRead: pastRead)
-                case .gym: SeancesView(path: $gymPath, section: $gymSection, openTargets: { settingsPath = [.targets]; tab = .settings })
+                case .gym: SeancesView(path: $gymPath, section: $gymSection, openTargets: { settingsPath = [.targets]; tab = .settings }, openLink: { settingsPath = [.claude]; tab = .settings })
                 case .week: AveragesView(pastRead: pastRead)
                 case .settings: SettingsView(path: $settingsPath)
                 }

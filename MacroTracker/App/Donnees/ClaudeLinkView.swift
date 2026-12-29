@@ -5,11 +5,16 @@ struct ClaudeLinkView: View {
     @State private var repo = ""
     @State private var key = ""
     @State private var chosen: RepoState.Version?
+    @EnvironmentObject private var advice: AdviceStore
+    @State private var address = ""
+    @State private var callKey = ""
+    @State private var callError: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if claude.linked { linked } else { form }
+                if claude.linked, ClaudeAdvice.isOn { analysis }
                 if !claude.state.versions.isEmpty { versions }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
@@ -41,6 +46,33 @@ struct ClaudeLinkView: View {
             .buttonStyle(.wide)
             .disabled(claude.working || repo.isEmpty || key.isEmpty)
             problem
+        }
+    }
+
+    private var analysis: some View {
+        Card(spacing: 10) {
+            HStack {
+                CardTitle("Nouvelle analyse")
+                Spacer(minLength: 8)
+                if advice.canAsk { StatePill(text: "Clé enregistrée", good: true) }
+            }
+            if advice.canAsk {
+                Button("Retirer la clé") { advice.removeCall() }.buttonStyle(.wideDelete)
+            } else {
+                field { TextField("Adresse", text: $address).keyboardType(.URL).accessibilityLabel("Adresse de la tâche") }
+                field { SecureField("Clé d'analyse", text: $callKey).textContentType(.oneTimeCode) }
+                Button("Enregistrer") {
+                    let typed = callKey
+                    callKey = ""
+                    Task {
+                        try? await Task.sleep(nanoseconds: 100_000_000)
+                        callError = advice.saveCall(address: address, key: typed)
+                        if callError == nil { address = "" } else { callKey = typed }
+                    }
+                }
+                .buttonStyle(.wide).disabled(address.isEmpty || callKey.isEmpty)
+                if let e = callError { Text(e).font(.subheadline).foregroundStyle(Theme.bad).fixedSize(horizontal: false, vertical: true) }
+            }
         }
     }
 

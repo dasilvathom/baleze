@@ -28,7 +28,7 @@ struct MacroTrackerApp: App {
 
     private static let advice: AdviceStore = {
         #if DEBUG
-        if DemoGym.isOn { return AdviceStore(file: DemoGitHub.advice, secret: DemoGitHub.secret, notifiesKey: "avis-notifies-essai") }
+        if DemoGym.isOn { return AdviceStore(file: DemoGitHub.advice, secret: DemoGitHub.secret, notifiesKey: "avis-notifies-essai", call: "analyse-essai") }
         #endif
         return AdviceStore()
     }()
@@ -105,6 +105,7 @@ struct MacroTrackerApp: App {
                         if health.error != nil { sendHealth() }
                     }
                 }
+                .task(id: advice.isWaiting && phase == .active) { if phase == .active { await advice.watch() } }
                 .onAppear {
                     claude.use(gym, catalog, store, follow)
                     advice.use(claude.state.repo)

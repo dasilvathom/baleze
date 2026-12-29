@@ -19,6 +19,10 @@ enum RepoError: LocalizedError, Equatable {
     }
 }
 
+final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? { nil }
+}
+
 /// Lecture et écriture de fichiers dans un dépôt GitHub privé.
 struct RepoClient {
     typealias Fetch = (URLRequest) async throws -> (Data, Int)
@@ -38,10 +42,6 @@ struct RepoClient {
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
     private static let session = URLSession(configuration: .ephemeral)
-
-    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? { nil }
-    }
 
     /// « compte/nom », aussi depuis une adresse GitHub collée. nil si ce n'est pas un dépôt.
     static func name(_ text: String) -> String? {

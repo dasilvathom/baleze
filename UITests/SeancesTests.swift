@@ -813,7 +813,7 @@ final class SeancesTests: XCTestCase {
         takeOver(["-analyse-essai", "-seances-130"])
         app.buttons["Analyse"].tap()
         wait(app.staticTexts["Situation actuelle"])
-        XCTAssertFalse(app.staticTexts["Avis de Claude"].exists)
+        XCTAssertTrue(app.buttons["Nouvelle analyse"].exists)
         wait(text("hors le"))
         wait(text("C'est le bon rythme"))
         capture("31-analyse")
@@ -840,6 +840,102 @@ final class SeancesTests: XCTestCase {
         wait(text("Aucun jour terminé noté"))
         wait(text("Aucune séance notée"))
         capture("34-analyse-vide")
+    }
+
+    private func saveCall(_ key: String, wrongFirst: Bool = false) {
+        openLink()
+        reveal(app.buttons["Enregistrer"])
+        let address = app.textFields["Adresse de la tâche"], secret = app.secureTextFields["Clé d'analyse"]
+        if wrongFirst {
+            address.tap(); address.typeText("https://exemple.fr/fire")
+            secret.tap(); secret.typeText(key + "\n")
+            app.buttons["Enregistrer"].tap()
+            wait(text("Colle l'adresse complète"))
+            address.tap(); address.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 23))
+        } else { address.tap() }
+        address.typeText("https://api.anthropic.com/v1/claude_code/routines/trig_essai/fire\n")
+        if !wrongFirst { secret.tap(); secret.typeText(key + "\n") }
+        capture("60-lien-claude-cle")
+        app.buttons["Enregistrer"].tap()
+        wait(app.staticTexts["Clé enregistrée"])
+    }
+
+    private func openAnalysis() {
+        app.buttons["Séances"].tap()
+        app.buttons["Analyse"].tap()
+        wait(app.staticTexts["Avis de Claude"])
+    }
+
+    func testNouvelleAnalyse() {
+        link([])
+        back()
+        openAnalysis()
+        allowNotifications()
+        capture("61-nouvelle-analyse")
+        // Pas encore de clé : le bouton mène au réglage
+        app.buttons["Nouvelle analyse"].tap()
+        wait(app.navigationBars["Lien Claude"])
+        back()
+        saveCall("sk-ant-oat01-essai", wrongFirst: true)
+        capture("62-cle-enregistree")
+        back()
+        openAnalysis()
+        app.buttons["Nouvelle analyse"].doubleTap()
+        let busy = app.buttons["Analyse en cours"]
+        wait(busy)
+        XCTAssertFalse(busy.isEnabled)
+        capture("63-analyse-en-cours")
+        // Deux appuis, un seul appel
+        wait(text("Nouvelle analyse numéro 1"), 20)
+        XCTAssertTrue(app.buttons["Nouvelle analyse"].isEnabled)
+        capture("64-analyse-recue")
+        sleep(5)
+        XCTAssertFalse(text("numéro 2").exists)
+
+        // Fermée pendant l'attente : toujours en cours au retour
+        relaunch(["-analyse-essai", "-analyse-lente"])
+        openAnalysis()
+        app.buttons["Nouvelle analyse"].tap()
+        wait(busy)
+        relaunch(["-analyse-essai", "-analyse-lente"])
+        openAnalysis()
+        wait(busy)
+        XCTAssertFalse(busy.isEnabled)
+    }
+
+    func testNouvelleAnalyseRefusee() {
+        link([])
+        back()
+        saveCall("sk-ant-oat01-fausse")
+        back()
+        openAnalysis()
+        allowNotifications()
+        app.buttons["Nouvelle analyse"].tap()
+        wait(text("Claude refuse cette clé"))
+        XCTAssertTrue(app.buttons["Nouvelle analyse"].isEnabled)
+        capture("65-cle-refusee")
+        openLink()
+        reveal(app.buttons["Retirer la clé"])
+        app.buttons["Retirer la clé"].tap()
+        wait(app.buttons["Enregistrer"])
+        back()
+        saveCall("sk-ant-oat01-essai")
+        relaunch(["-analyse-essai", "-analyse-trop"])
+        openAnalysis()
+        app.buttons["Nouvelle analyse"].tap()
+        wait(text("Trop de demandes. Réessaie après"))
+        // Données pas envoyées : rien n'est lancé
+        relaunch(["-analyse-essai", "-sans-internet"])
+        openAnalysis()
+        app.buttons["Nouvelle analyse"].tap()
+        wait(text("Analyse non lancée"), 20)
+        // Pas de réponse : elle a peut-être démarré, le bouton attend
+        relaunch(["-analyse-essai", "-analyse-coupee"])
+        openAnalysis()
+        app.buttons["Nouvelle analyse"].tap()
+        wait(text("a peut-être démarré"))
+        XCTAssertFalse(app.buttons["Analyse en cours"].isEnabled)
+        capture("66-sans-reponse")
     }
 
     func testAvisDeClaude() {
@@ -896,7 +992,10 @@ final class SeancesTests: XCTestCase {
         XCTAssertFalse(app.switches["Notification des avis de Claude"].exists)
         app.buttons["Séances"].tap()
         wait(app.staticTexts["Situation actuelle"])
-        XCTAssertFalse(app.staticTexts["Avis de Claude"].exists)
+        XCTAssertFalse(text("Reviens à ton objectif").exists)
+        // Sans dépôt ni clé, le bouton mène au réglage
+        app.buttons["Nouvelle analyse"].tap()
+        wait(app.navigationBars["Lien Claude"])
     }
 
     func testNotificationAvis() {
