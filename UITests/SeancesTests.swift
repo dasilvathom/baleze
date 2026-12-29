@@ -629,6 +629,8 @@ final class SeancesTests: XCTestCase {
         app.buttons["Exporter"].tap()
         let save = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Enregistrer dans Fichiers'")).firstMatch
         wait(save, 15)
+        // La feuille finit de monter
+        sleep(2)
         capture("10-partage")
         save.tap()
         let done = app.buttons["Enregistrer"].firstMatch
@@ -665,5 +667,89 @@ final class SeancesTests: XCTestCase {
         back()
         app.buttons["Séances"].tap()
         wait(app.buttons["Toutes mes séances (34)"])
+    }
+
+    func testEcranVerrouille() {
+        takeOver()
+        app.buttons["Commencer"].tap()
+        wait(app.buttons["Cocher la série 1"])
+        app.buttons["Cocher la série 1"].tap()
+        refuseNotifications()
+        wait(app.buttons["Passer le repos"])
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let shown = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Série 2 sur'")).firstMatch
+        let found = shown.waitForExistence(timeout: 10)
+        capture("13-ecran-verrouille")
+        XCTAssertTrue(found)
+        // Séance abandonnée : plus rien sur l'écran verrouillé
+        app.activate()
+        wait(app.buttons["Terminer"])
+        app.buttons["Décocher la série 1"].tap()
+        app.buttons["Terminer"].tap()
+        wait(app.alerts["Aucune série cochée"])
+        app.alerts.buttons["Abandonner"].tap()
+        sleep(1)
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        XCTAssertFalse(shown.exists)
+        app.activate()
+    }
+
+    /// Seulement avec la variante « Santé » de l'app.
+    func testSante() throws {
+        takeOver()
+        app.buttons["Séance libre"].tap()
+        wait(app.buttons["Ajouter un exercice"])
+        app.buttons["Ajouter un exercice"].tap()
+        button("Développé couché").tap()
+        wait(app.buttons["Cocher la série 1"])
+        app.buttons["Cocher la série 1"].tap()
+        refuseNotifications()
+        app.buttons["Terminer"].tap()
+        wait(app.staticTexts["Séance terminée"])
+        reveal(app.buttons["Enregistrer"])
+        app.buttons["Enregistrer"].tap()
+        wait(app.buttons["Réglages"])
+        app.buttons["Réglages"].tap()
+        reveal(app.buttons["Sauvegarde"])
+        let on = app.switches["Séances dans Santé"]
+        guard on.exists else { throw XCTSkip("app compilée sans Santé") }
+        XCTAssertEqual(on.value as? String, "0")
+        app.swipeUp(velocity: .slow)
+        on.switches.firstMatch.tap()
+        let workouts = app.switches["Exercices"].firstMatch
+        if workouts.waitForExistence(timeout: 15) {
+            capture("14-autorisation-sante")
+            app.switches["Énergie en activité"].firstMatch.tap()
+            workouts.tap()
+            app.buttons["Autoriser"].firstMatch.tap()
+        }
+        wait(app.buttons["Sauvegarde"], 10)
+        sleep(3)
+        XCTAssertEqual(on.value as? String, "1")
+        XCTAssertFalse(text("n'ont pas pu être envoyées").exists)
+        capture("15-seances-dans-sante")
+
+        // Modifiée, puis supprimée : Santé suit
+        app.buttons["Séances"].tap()
+        app.buttons["Historique"].tap()
+        button("Séance libre").tap()
+        app.buttons["Modifier la séance"].tap()
+        app.buttons["Modifier"].tap()
+        let minutes = app.textFields["Durée en minutes"].firstMatch
+        wait(minutes)
+        minutes.tap(); minutes.typeText("30")
+        app.buttons["Enregistrer"].tap()
+        sleep(5)
+        app.buttons["Modifier la séance"].tap()
+        app.buttons["Supprimer"].tap()
+        wait(text("Elle ne comptera plus"))
+        app.buttons["Supprimer"].firstMatch.tap()
+        sleep(5)
     }
 }

@@ -9,7 +9,8 @@ final class LiveStore: ObservableObject {
     /// Écran de séance ouvert.
     @Published var isShown = false
     @Published private(set) var saveFailed = false
-    weak var gym: GymStore?
+    /// Donne les noms des exercices.
+    weak var gym: GymStore? { didSet { if live != nil { LockScreen.show(live, gym) } } }
 
     private let file: LiveFile
     private var isOpen = false
@@ -32,6 +33,7 @@ final class LiveStore: ObservableObject {
         }
         change { $0.clearRest() }
         wait()
+        LockScreen.show(live, gym)
     }
 
     func start(_ new: LiveWorkout) {
@@ -60,6 +62,7 @@ final class LiveStore: ObservableObject {
             try file.save(new)
             saveFailed = false
         } catch { saveFailed = true }
+        LockScreen.show(new, gym)
         guard new?.rest != old else { return }
         let settings = gym?.library.settings ?? GymSettings()
         RestAlert.schedule(new?.rest, next: new?.shown.flatMap { gym?.exercises[$0.exerciseID]?.name }, settings)
