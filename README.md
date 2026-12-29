@@ -48,6 +48,20 @@ L'app lit chez Hevy tes séances du jour et celles des 30 derniers jours (les 7 
 - les MET viennent du [Compendium of Physical Activities 2024](https://pacompendium.com/conditioning-exercise/), sauf celui de l'isolation. Le rythme habituel de 22 séries par heure et le coût des repos sont des hypothèses : le total reste une estimation
 - les pas faits pendant la séance ne sont pas comptés une deuxième fois dans la marche
 
+## Séances
+
+L'onglet Séances a trois parties :
+
+- Routines : dossiers, jour prévu, exercices, séries, poids, fourchette de répétitions, repos, supersets et notes. La carte « Prochaine séance » suit les jours prévus.
+- Historique : toutes les séances, à modifier ou supprimer, et les séries par muscle de la semaine.
+- Exercices : ceux que tu as faits d'abord, puis toute la liste, avec recherche et filtres.
+
+« Reprendre mes séances et routines » copie tout le compte Hevy avec la clé déjà enregistrée. On peut la refaire dans Réglages : rien n'est en double, et ce qui a été modifié ou supprimé dans Balèze reste tel quel. Si elle s'arrête en route, rien n'est enregistré. Balèze ne modifie jamais rien chez Hevy.
+
+Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une fois dans « Dépensé » ; si elle est modifiée ou supprimée dans Balèze, « Dépensé » suit.
+
+Les exercices, consignes et images viennent de [RepDB](https://repdb.co) (Exercise data by RepDB). La licence interdit de les republier : l'app les télécharge sur l'iPhone et les garde pour marcher sans internet. Les traductions sont dans `MacroTracker/Prive/exercices-fr.json`, ignoré par git : ne jamais l'ajouter, ce dépôt est public. L'app en garde une copie sur l'iPhone, donc une version compilée sans ce fichier conserve le français.
+
 ## Dépense calorique (TDEE)
 
 C'est la dépense totale d'une journée habituelle. L'app te demande ton sexe et ton année de naissance, qui restent sur l'iPhone.
@@ -85,7 +99,9 @@ Ce sont des repères affichés à part : la moyenne des 30 jours n'entre pas dan
 ## Pour modifier le code
 
 - `MacroTracker/Core` : calculs, historique et lecture d'étiquette. Se teste avec `swift test`.
-- `MacroTracker/App` : écrans, enregistrement, pas.
+- `MacroTracker/App` : écrans, enregistrement, pas. `Seances` contient l'onglet Séances.
+- `MacroTracker/Core/Gym` : séances, reprise de Hevy et calculs par muscle.
+- Essayer l'onglet Séances sans compte Hevy, dans le simulateur : arguments `-hevy-essai`, avec `-hevy-neuf` pour repartir de zéro ou `-hevy-panne` pour une reprise interrompue. Les données d'essai sont dans un fichier séparé.
 - `UITests` : parcours dans le simulateur, à lancer sur le Mac.
 - À chaque version installée, mettre à jour la date de `MacroTracker/App/AppInfo.swift`. Le numéro de version ne change que sur demande.
 - `archives/kalo-1.6` : copie de l'app avant son changement de nom (Kalo 1.6), à ne pas modifier.
