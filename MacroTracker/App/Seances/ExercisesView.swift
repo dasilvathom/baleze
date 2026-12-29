@@ -342,7 +342,7 @@ struct ExerciseForm: View {
                 .padding(.horizontal, 16).padding(.vertical, 12)
             }
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle(isNew ? "Nouvel exercice" : "Modifier l'exercice").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(isNew ? "Exercice" : "Modifier l'exercice").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

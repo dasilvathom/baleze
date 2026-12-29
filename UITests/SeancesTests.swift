@@ -168,7 +168,8 @@ final class SeancesTests: XCTestCase {
         button("Développé couché").tap()
         wait(app.staticTexts["Dernières fois"])
         // L'image arrive d'internet la première fois
-        sleep(4)
+        wait(app.images["Image de l'exercice"].firstMatch, 20)
+        sleep(1)
         capture("14-fiche")
         app.swipeUp()
         capture("15-fiche-consigne")

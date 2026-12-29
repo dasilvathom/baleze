@@ -116,13 +116,15 @@ struct ExerciseImage: View {
     @State private var image: UIImage?
 
     var body: some View {
-        Group {
+        ZStack {
+            // Toujours présent : sans aucun contenu, SwiftUI ne lancerait pas le chargement
+            Color.clear.frame(height: 0)
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .accessibilityLabel("Image de l'exercice")
             }
         }
-        .accessibilityHidden(true)
         .task(id: path) { image = await ExerciseImages.shared.data(path).flatMap(UIImage.init) }
     }
 }
