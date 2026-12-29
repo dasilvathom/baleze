@@ -46,6 +46,45 @@ final class SeancesTests: XCTestCase {
         wait(button("Prochaine séance"), 15)
     }
 
+    private func measures() {
+        // Le poids sert à estimer les calories de chaque séance
+        app.buttons["Réglages"].tap()
+        app.buttons["Mes mesures"].tap()
+        let weight = app.textFields["Poids (kg)"], height = app.textFields["Taille (cm)"]
+        wait(weight)
+        if weight.value as? String != "70" {
+            weight.tap()
+            weight.typeText("70")
+            height.tap()
+            height.typeText("175")
+            app.buttons["OK"].tap()
+        }
+        reveal(app.buttons["Enregistrer"])
+        app.buttons["Enregistrer"].tap()
+    }
+
+    /// Objectif du jour « Sèche repos », lié à « Sèche sport ».
+    private func linkTargets() {
+        app.buttons["Aujourd'hui"].tap()
+        button("Type de jour").tap()
+        app.buttons["Sèche repos"].tap()
+        app.buttons["Réglages"].tap()
+        app.buttons["Objectifs"].tap()
+        wait(app.buttons["Lier deux objectifs"])
+        app.buttons["Lier deux objectifs"].tap()
+        app.buttons["Objectif de repos"].tap()
+        app.buttons["Sèche repos"].firstMatch.tap()
+        app.buttons["Objectif de séance"].tap()
+        app.buttons["Sèche sport"].firstMatch.tap()
+        wait(app.buttons["Retirer ce lien"])
+    }
+
+    /// Question d'iOS au premier repos : refusée, pour vérifier que le minuteur marche sans.
+    private func refuseNotifications() {
+        let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if alert.waitForExistence(timeout: 3) { alert.buttons.firstMatch.tap() }
+    }
+
     func testReprisePuisRoutines() {
         takeOver()
         capture("02-routines")
@@ -100,20 +139,7 @@ final class SeancesTests: XCTestCase {
 
     func testHistorique() {
         takeOver()
-        // Le poids sert à estimer les calories de chaque séance
-        app.buttons["Réglages"].tap()
-        app.buttons["Mes mesures"].tap()
-        let weight = app.textFields["Poids (kg)"], height = app.textFields["Taille (cm)"]
-        wait(weight)
-        if weight.value as? String != "70" {
-            weight.tap()
-            weight.typeText("70")
-            height.tap()
-            height.typeText("175")
-            app.buttons["OK"].tap()
-        }
-        reveal(app.buttons["Enregistrer"])
-        app.buttons["Enregistrer"].tap()
+        measures()
         app.buttons["Séances"].tap()
         app.buttons["Historique"].tap()
         wait(app.buttons["Toutes mes séances (34)"])
@@ -201,5 +227,206 @@ final class SeancesTests: XCTestCase {
         wait(app.buttons["Reprendre mes séances et routines"])
         app.buttons["Historique"].tap()
         wait(app.staticTexts["Aucune séance."])
+    }
+
+    func testSeanceALaSalle() {
+        takeOver()
+        measures()
+        linkTargets()
+        capture("01-objectifs-lies")
+        app.navigationBars.buttons.firstMatch.tap()
+        button("Séances, ").exists ? button("Séances, ").tap() : app.scrollViews.buttons["Séances"].tap()
+        wait(app.navigationBars["Séances"])
+        capture("02-reglages-de-seance")
+        back()
+        app.buttons["Séances"].firstMatch.tap()
+
+        reveal(button("Bas du corps, "))
+        button("Bas du corps, ").tap()
+        wait(text("Sèche sport"))
+        reveal(app.buttons["Commencer"])
+        capture("03-routine-commencer")
+        app.buttons["Commencer"].tap()
+        wait(app.buttons["Terminer"])
+        capture("04-seance-commencee")
+
+        // Première série : l'échauffement, avec les reps proposées
+        app.buttons["Cocher la série 1"].tap()
+        refuseNotifications()
+        wait(app.buttons["Passer le repos"])
+        XCTAssertTrue(text("1 série sur 14").exists, "le minuteur marche sans notification")
+        let weight = app.textFields["Poids, série 2"]
+        weight.tap()
+        weight.typeText("130")
+        app.buttons["OK"].tap()
+        app.buttons["Cocher la série 2"].tap()
+        wait(text("Record de poids : 130 kg"))
+        app.buttons["15 secondes en plus"].tap()
+        capture("05-repos-et-record")
+
+        // L'app est tuée en pleine séance : tout revient, repos compris
+        app.terminate()
+        app.launchArguments = base
+        app.launch()
+        wait(app.buttons["Terminer"])
+        XCTAssertTrue(app.buttons["Décocher la série 2"].exists)
+        XCTAssertEqual(app.textFields["Poids, série 2"].value as? String, "130")
+        XCTAssertTrue(app.buttons["Passer le repos"].exists)
+
+        // Réduite : la barre ramène à la séance depuis les autres onglets
+        app.buttons["Réduire la séance"].tap()
+        wait(app.buttons["Revenir à la séance"])
+        app.buttons["Aujourd'hui"].tap()
+        wait(app.staticTexts["Bilan du jour"])
+        capture("06-barre-de-retour")
+        app.buttons["Revenir à la séance"].tap()
+        wait(app.buttons["Passer le repos"])
+        app.buttons["Passer le repos"].tap()
+        XCTAssertFalse(app.buttons["Passer le repos"].waitForExistence(timeout: 1))
+
+        app.buttons["Options de l'exercice"].tap()
+        wait(app.buttons["Calculer l'échauffement"])
+        capture("07-options")
+        app.buttons["Calculer l'échauffement"].tap()
+        wait(app.buttons["Ajouter ces séries"])
+        capture("08-echauffement")
+        app.buttons["Annuler"].tap()
+
+        app.buttons["Terminer"].tap()
+        wait(app.staticTexts["Séance terminée"])
+        let minutes = app.textFields["Durée en minutes"]
+        minutes.tap()
+        minutes.typeText("45")
+        app.buttons["OK"].tap()
+        wait(app.staticTexts["45 min"])
+        capture("09-fin")
+        app.swipeUp()
+        wait(text("La séance fait passer la journée en Sèche sport"))
+        wait(app.switches.firstMatch)
+        capture("10-fin-objectifs-et-routine")
+        reveal(app.buttons["Enregistrer"])
+        app.buttons["Enregistrer"].tap()
+
+        wait(button("Type de jour : Sèche sport"))
+        XCTAssertFalse(app.buttons["Revenir à la séance"].exists)
+        app.buttons["Séances"].tap()
+        app.buttons["Historique"].tap()
+        // La séance d'essai du jour, notée dans Hevy au même moment, n'est pas comptée deux fois
+        wait(app.buttons["Toutes mes séances (34)"])
+        capture("11-historique")
+
+        button("Bas du corps").tap()
+        reveal(app.buttons["Refaire cette séance"])
+        app.buttons["Refaire cette séance"].tap()
+        wait(app.buttons["Terminer"])
+        XCTAssertTrue(text("0 série sur 2").exists)
+        app.buttons["Terminer"].tap()
+        wait(app.alerts["Aucune série cochée"])
+        app.alerts.buttons["Abandonner"].tap()
+        // L'écran de séance finit de se fermer
+        sleep(1)
+        app.navigationBars.buttons["Modifier la séance"].tap()
+        app.buttons["Supprimer"].tap()
+        wait(text("Elle ne comptera plus"))
+        app.buttons["Supprimer"].firstMatch.tap()
+        app.buttons["Aujourd'hui"].tap()
+        wait(button("Type de jour : Sèche repos"))
+    }
+
+    func testSeanceLibre() {
+        takeOver()
+        reveal(app.buttons["Séance libre"])
+        app.buttons["Séance libre"].tap()
+        wait(app.buttons["Terminer"])
+        for name in ["planche", "tapis", "pompes"] {
+            reveal(app.buttons["Ajouter un exercice"])
+            app.buttons["Ajouter un exercice"].tap()
+            wait(app.textFields["Chercher un exercice"])
+            app.textFields["Chercher un exercice"].tap()
+            app.textFields["Chercher un exercice"].typeText(name)
+            wait(button(name.capitalized))
+            button(name.capitalized).tap()
+            wait(app.buttons["Terminer"])
+        }
+        // Durée au chronomètre
+        app.buttons["Chronomètre"].tap()
+        wait(button("Arrêter, 0:0"))
+        sleep(2)
+        capture("12-chronometre")
+        app.buttons["Cocher la série 1"].tap()
+        refuseNotifications()
+        wait(app.buttons["Décocher la série 1"])
+        // Superset avec le suivant : après une série, l'exercice suivant s'affiche
+        app.buttons["Options de l'exercice"].tap()
+        app.buttons["Superset avec le suivant"].tap()
+        wait(app.staticTexts["Superset"])
+        app.buttons["Cocher la série 2"].tap()
+        wait(app.textFields["Distance, série 1"])
+        capture("13-superset-distance")
+        reveal(app.buttons["Abandonner la séance"])
+        app.buttons["Abandonner la séance"].tap()
+        wait(app.buttons["Abandonner"])
+        capture("14-abandonner")
+        app.buttons["Abandonner"].tap()
+        wait(app.staticTexts["Mes routines"])
+        app.buttons["Historique"].tap()
+        wait(app.buttons["Toutes mes séances (34)"])
+    }
+
+    /// La notification arrive app en arrière-plan, à l'heure de fin du repos.
+    func testNotificationDeRepos() {
+        takeOver()
+        app.buttons["Commencer"].tap()
+        wait(app.buttons["Cocher la série 1"])
+        app.buttons["Cocher la série 1"].tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.alerts.firstMatch.waitForExistence(timeout: 4) { springboard.alerts.firstMatch.buttons.element(boundBy: 1).tap() }
+        wait(app.buttons["15 secondes en moins"])
+        // Il reste entre 15 et 30 secondes
+        while app.buttons["15 secondes en moins"].exists, let left = app.staticTexts["Repos restant"].value as? String, let s = left.split(separator: ":").last.flatMap({ Int($0) }),
+              left.hasPrefix("0:") ? s > 30 : true { app.buttons["15 secondes en moins"].tap() }
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Repos terminé")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 40))
+        capture("15-notification")
+        app.activate()
+        wait(app.buttons["Terminer"])
+        XCTAssertFalse(app.buttons["Passer le repos"].exists)
+    }
+
+    func testSansInternet() {
+        takeOver()
+        app.buttons["Exercices"].tap()
+        button("Développé couché").tap()
+        wait(app.images["Image de l'exercice"].firstMatch, 30)
+        // Laisse finir les images de ses autres exercices
+        sleep(6)
+        launch(["-sans-internet"])
+        app.buttons["Exercices"].tap()
+        button("Tirage poitrine").tap()
+        wait(app.staticTexts["Consigne"])
+        wait(app.images["Image de l'exercice"].firstMatch)
+        capture("16-fiche-sans-internet")
+        back()
+        reveal(button("Toute la liste"))
+        button("Toute la liste").tap()
+        wait(app.navigationBars["Toute la liste"])
+        app.textFields["Chercher un exercice"].tap()
+        app.textFields["Chercher un exercice"].typeText("goblet")
+        wait(text("Goblet"))
+        // Exercice jamais ouvert : sa fiche s'affiche sans image
+        button("Goblet").exists ? button("Goblet").tap() : app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'goblet'")).firstMatch.tap()
+        wait(app.staticTexts["Consigne"])
+        XCTAssertFalse(app.images["Image de l'exercice"].exists)
+        capture("17-sans-image")
+        // Les séances déjà reprises comptent toujours dans les dépenses
+        launch(["-sans-internet"])
+        app.buttons["Aujourd'hui"].tap()
+        wait(text("Séance Hevy"))
+        app.buttons["Séances"].tap()
+        app.buttons["Séance libre"].firstMatch.exists ? () : app.swipeUp()
+        reveal(app.buttons["Séance libre"])
+        app.buttons["Séance libre"].tap()
+        wait(app.buttons["Terminer"])
     }
 }

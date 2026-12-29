@@ -73,7 +73,9 @@ final class LiveStore: ObservableObject {
         ringing = Task {
             try? await Task.sleep(nanoseconds: UInt64(rest.left(Date()) * 1_000_000_000))
             guard !Task.isCancelled else { return }
-            let onTime = Date().timeIntervalSince(rest.end) < 2 && UIApplication.shared.applicationState == .active
+            // En arrière-plan, la notification prévient : finir le repos ici l'effacerait. Il l'est au retour dans l'app
+            guard UIApplication.shared.applicationState == .active else { return }
+            let onTime = Date().timeIntervalSince(rest.end) < 2
             change { $0.clearRest(now: max(Date(), rest.end)) }
             if onTime { RestAlert.ring(gym?.library.settings ?? GymSettings()) }
         }
