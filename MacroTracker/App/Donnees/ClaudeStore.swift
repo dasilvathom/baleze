@@ -123,7 +123,7 @@ final class ClaudeStore: ObservableObject {
     func backUp() async {
         // Une synchronisation en cours change le même état
         for _ in 0..<100 where working { try? await Task.sleep(nanoseconds: 200_000_000) }
-        guard !working, let repo = state.repo, !state.backup.isOff, let gym, let store, gym.isOpen, gym.importing == nil else { return }
+        guard !working, let repo = state.repo, !state.backup.isOff, let gym, let store, gym.isOpen else { return }
         guard let key = secret.read() else { backupError = "La clé n'est plus sur cet iPhone. Débranche puis reconnecte le dépôt."; return }
         working = true
         var b = state.backup
@@ -175,7 +175,7 @@ final class ClaudeStore: ObservableObject {
     }
 
     func sync(_ choice: ConflictChoice? = nil) async {
-        guard let repo = state.repo, let gym, gym.isOpen, gym.importing == nil, !isEmptied(gym.library) else { return }
+        guard let repo = state.repo, let gym, gym.isOpen, !isEmptied(gym.library) else { return }
         guard !working else { again = true; return }
         guard let key = secret.read() else { error = "La clé n'est plus sur cet iPhone. Débranche puis reconnecte le dépôt."; return }
         working = true
@@ -212,7 +212,6 @@ final class ClaudeStore: ObservableObject {
         gym.update { l in
             l.routines = v.routines
             l.folders = v.folders
-            l.deletedHevy.subtract((v.routines.compactMap(\.hevy) + v.folders.compactMap(\.hevy)).map(\.id))
         }
         gym.flush()
     }

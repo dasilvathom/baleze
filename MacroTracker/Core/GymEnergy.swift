@@ -1,6 +1,6 @@
 import Foundation
 
-/// Famille d'un exercice Hevy, déduite des muscles qu'il fait travailler.
+/// Famille d'un exercice, déduite des muscles qu'il fait travailler.
 enum ExerciseKind: String, Codable {
     /// Grands mouvements des jambes ou du corps entier : squat, soulevé de terre, presse, relevé de bassin.
     case big
@@ -46,7 +46,7 @@ struct GymSet: Equatable {
 
 struct GymExercise: Equatable {
     let templateID: String
-    /// nil tant que Hevy n'a pas donné les muscles de cet exercice.
+    /// nil si les muscles de cet exercice ne sont pas connus.
     var kind: ExerciseKind?
     let sets: [GymSet]
 
@@ -114,7 +114,7 @@ enum GymEnergy {
     /// Tapis, course, marche, randonnée, sprints : la distance suffit.
     private static let onFoot: Set = ["243710DE", "AC1BB830", "33EDD7DB", "1C34A172", "9283BABA"]
 
-    /// MET du Compendium 2024 par exercice Hevy. Les autres comptent pour un effort modéré, 5 MET.
+    /// MET du Compendium 2024 par exercice, avec les identifiants repris de Hevy. Les autres comptent pour un effort modéré, 5 MET.
     private static let mets: [String: Double] = [
         "243710DE": 3.8, "33EDD7DB": 3.8,  // tapis et marche sans distance notée : 5 km/h
         "AC1BB830": 8.3,  // course sans distance notée : 8 km/h

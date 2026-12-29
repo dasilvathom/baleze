@@ -17,7 +17,6 @@ enum GymSection: String, CaseIterable { case routines = "Routines", history = "H
 struct SeancesView: View {
     @Binding var path: [GymPage]
     @Binding var section: GymSection
-    let openSettings: () -> Void
     let openTargets: () -> Void
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var catalog: ExerciseCatalog
@@ -30,7 +29,7 @@ struct SeancesView: View {
                     ScreenHeader(title: "Séances")
                     sections
                     switch section {
-                    case .routines: RoutinesView(path: $path, openSettings: openSettings)
+                    case .routines: RoutinesView(path: $path)
                     case .history: HistoryView(path: $path)
                     case .records: RecordsView(path: $path)
                     case .analysis: AnalysisView()

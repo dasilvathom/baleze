@@ -1,6 +1,6 @@
 import Foundation
 
-/// Muscles, avec les identifiants de Hevy : le calcul des calories s'en sert tels quels.
+/// Muscles. Les identifiants sont dans les données enregistrées : ne pas les changer.
 enum Muscle: String, Codable, CaseIterable, Identifiable {
     case chest, lats
     case upperBack = "upper_back"
@@ -87,12 +87,6 @@ enum Equipment: String, Codable, CaseIterable, Identifiable {
     init(from decoder: Decoder) throws {
         self = Equipment(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other
     }
-
-    /// Hevy range les poulies avec les machines : le nom anglais de l'exercice les distingue.
-    init(hevy: String?, title: String) {
-        let kind = Equipment(rawValue: hevy ?? "") ?? .other
-        self = kind == .machine && title.localizedCaseInsensitiveContains("cable") ? .cable : kind
-    }
 }
 
 /// Ce qui se note pour chaque série.
@@ -125,8 +119,8 @@ enum Tracking: String, Codable, CaseIterable, Identifiable {
     var hasDuration: Bool { [.duration, .weightDuration, .distanceDuration].contains(self) }
     var hasDistance: Bool { [.distanceDuration, .weightDistance].contains(self) }
 
-    init(hevy: String?) {
-        switch hevy ?? "" {
+    init(from decoder: Decoder) throws {
+        switch try decoder.singleValueContainer().decode(String.self) {
         case "bodyweight_reps": self = .reps
         case "bodyweight_assisted_reps": self = .assisted
         case "bodyweight_weighted_reps", "weighted_bodyweight": self = .weighted
@@ -134,6 +128,4 @@ enum Tracking: String, Codable, CaseIterable, Identifiable {
         case let t: self = Tracking(rawValue: t) ?? .weightReps
         }
     }
-
-    init(from decoder: Decoder) throws { self.init(hevy: try decoder.singleValueContainer().decode(String.self)) }
 }

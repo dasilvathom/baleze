@@ -27,10 +27,10 @@ struct Secret {
     func delete() { SecItemDelete(query as CFDictionary) }
 }
 
-/// Clé API Hevy.
-enum HevyKey {
-    private static let item = Secret(service: "Hevy", account: "cle-api")
-    static func read() -> String? { item.read() }
-    static func save(_ key: String) -> Bool { item.save(key) }
-    static func delete() { item.delete() }
+extension Secret {
+    /// Balèze ne lit plus Hevy : la clé enregistrée par une ancienne version est effacée.
+    static func forgetHevy() {
+        Secret(service: "Hevy", account: "cle-api").delete()
+        UserDefaults.standard.removeObject(forKey: "hevyExerciseKinds")
+    }
 }

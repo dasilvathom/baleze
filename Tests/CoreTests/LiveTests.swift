@@ -277,45 +277,6 @@ final class LiveTests: XCTestCase {
         XCTAssertEqual(b.add(LoggedSet(seconds: 75), .duration), .time(75))
     }
 
-    // MARK: Balèze et Hevy
-
-    func testMemeSeanceDansBalezeEtDansHevy() throws {
-        var l = library()
-        let native = Workout(id: "baleze", name: "Full body", start: at(0), end: at(60), entries: [ExerciseEntry(exerciseID: "a", sets: [set(100, 10)])])
-        l.save(native)
-        func hevy(_ id: String, _ a: Double, _ b: Double) -> GymSession { GymSession(id: id, title: "", start: at(a), end: at(b)) }
-        func counted(_ list: [GymSession]) -> [String] { l.sessionChanges.apply(to: list).map(\.id).filter { $0 != "libre" && $0 != "avant" } }
-        XCTAssertEqual(counted([hevy("h", 2, 63)]), ["baleze"], "mêmes horaires à peu près")
-        XCTAssertEqual(counted([hevy("h", 58, 59)]), ["baleze"], "ouverte dans Hevy juste pour noter")
-        XCTAssertEqual(counted([hevy("h", 55, 90)]), ["baleze", "h"], "cardio juste après : une autre séance")
-        XCTAssertEqual(counted([hevy("h", 200, 260)]), ["baleze", "h"])
-        XCTAssertEqual(counted([hevy("h", 0, 60), hevy("h2", 5, 50)]), ["baleze"])
-
-        // Dans l'historique aussi, quel que soit l'ordre d'arrivée
-        let iso = ISO8601DateFormatter()
-        let json = #"{"id":"h","title":"Full body","start_time":"\#(iso.string(from: at(1)))","end_time":"\#(iso.string(from: at(59)))","updated_at":"\#(iso.string(from: at(59)))","exercises":[]}"#
-        let recent = [try JSONDecoder().decode(HevyWorkout.self, from: Data(json.utf8))]
-        l.merge(recent: recent, templates: [])
-        XCTAssertEqual(l.workouts.count, 3)
-        var other = library()
-        other.merge(recent: recent, templates: [])
-        XCTAssertEqual(other.workouts.count, 3)
-        other.save(native)
-        XCTAssertEqual(other.workouts.map(\.id), ["baleze", "libre", "avant"])
-        // Celle de Balèze supprimée : celle de Hevy compte de nouveau, une fois
-        l.deleteWorkout("baleze")
-        XCTAssertEqual(counted([hevy("h", 1, 59)]), ["h"])
-        // Séance Hevy déjà modifiée dans Balèze : gardée, mais comptée une seule fois
-        var edited = library()
-        edited.merge(recent: recent, templates: [])
-        edited.save(try XCTUnwrap(edited.workouts.first { $0.hevy?.id == "h" }))
-        edited.save(native)
-        XCTAssertEqual(edited.sessionChanges.apply(to: []).filter { $0.start >= t0 }.map(\.id), ["baleze"])
-        // Sans Hevy, les séances récentes de Balèze suffisent
-        XCTAssertEqual(edited.sessionChanges(now: at(100)).known.count, 4)
-        XCTAssertEqual(edited.sessionChanges(now: at(100 * 1440)).known.count, 0)
-    }
-
     // MARK: Objectifs liés
 
     private func journal(_ today: String = "2026-12-29") -> Journal {

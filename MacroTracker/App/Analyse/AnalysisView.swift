@@ -4,7 +4,6 @@ import SwiftUI
 struct AnalysisView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
-    @EnvironmentObject private var hevy: HevyService
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var advice: AdviceStore
     @EnvironmentObject private var follow: FollowUpStore
@@ -14,7 +13,7 @@ struct AnalysisView: View {
     /// Ce qui oblige à refaire le calcul.
     private struct Key: Equatable { let journal: Journal; let walk: [String: Int]; let weighIns: [WeighIn]?; let sessions: [GymSession]?; let gym: Int; let followUp: FollowUp }
     private var key: Key {
-        Key(journal: store.journal, walk: steps.pastWalk, weighIns: steps.weighIns, sessions: hevy.past(before: store.journal.date), gym: gym.revision, followUp: follow.followUp)
+        Key(journal: store.journal, walk: steps.pastWalk, weighIns: steps.weighIns, sessions: gym.past(before: store.journal.date), gym: gym.revision, followUp: follow.followUp)
     }
 
     var body: some View {
@@ -33,7 +32,7 @@ struct AnalysisView: View {
         .task(id: key) {
             // Les pesées arrivent juste après : ne pas afficher « aucune pesée » entre-temps
             guard let w = steps.weighIns else { return }
-            analysis = Analysis(journal: store.journal, walk: steps.pastWalk, sessions: hevy.past(before: store.journal.date), weighIns: w, library: gym.library, followUp: follow.followUp, date: Date())
+            analysis = Analysis(journal: store.journal, walk: steps.pastWalk, sessions: gym.past(before: store.journal.date), weighIns: w, library: gym.library, followUp: follow.followUp, date: Date())
         }
     }
 

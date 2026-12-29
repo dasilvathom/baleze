@@ -7,14 +7,12 @@ struct SettingsView: View {
     @Binding var path: [SettingsPage]
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
-    @EnvironmentObject private var hevy: HevyService
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var claude: ClaudeStore
     @EnvironmentObject private var advice: AdviceStore
     @EnvironmentObject private var health: HealthExport
     @State private var confirmClear = false
     @State private var form: BodyFormKind?
-    @State private var hevyKey = ""
 
     private enum BodyFormKind: Identifiable {
         case activating, editing
@@ -123,39 +121,13 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Pas et Hevy
+    // MARK: Pas
 
     private var sources: some View {
         Card(spacing: 10) {
             Toggle(isOn: Binding(get: { settings.stepsEnabled }, set: setSteps)) { line("Pas du jour") }
                 .tint(Theme.switchOn)
                 .frame(minHeight: 48)
-            HStack {
-                line("Séances Hevy", hevy.connected ? "Clé API enregistrée sur cet iPhone" : nil)
-                Spacer(minLength: 8)
-                if hevy.connected { StatePill(text: "Connecté", good: true) }
-            }
-            .frame(minHeight: 48)
-            if hevy.connected {
-                if let date = gym.library.imported {
-                    let count = gym.library.workouts.count
-                    line("Reprise Hevy", "\(count) séance\(count > 1 ? "s" : ""), le \(GymDate.text(date, "dMMMMyyyy"))")
-                    HevyImportButton(title: "Refaire la reprise", style: .wideSoft)
-                }
-                deleteButton("Retirer ma clé Hevy") { Task { await store.disconnect(hevy, steps) } }
-            } else {
-                Note("La clé API se crée sur hevy.com, dans Settings puis Developer, avec un compte Hevy Pro. Elle reste dans le trousseau de cet iPhone et n'est envoyée qu'à Hevy.")
-                SecureField("Clé API Hevy", text: $hevyKey)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(.horizontal, 14).frame(minHeight: 48)
-                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                Button(hevy.loading ? "Vérification…" : "Connecter Hevy") {
-                    Task { if await store.connect(hevy, key: hevyKey, steps) { hevyKey = "" } }
-                }
-                .buttonStyle(.wide)
-                .disabled(hevy.loading || hevyKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if let error = hevy.error { Text(error).font(.subheadline).foregroundStyle(Theme.bad) }
-            }
         }
     }
 
@@ -181,7 +153,7 @@ struct SettingsView: View {
 
     private func setSteps(_ on: Bool) {
         if on {
-            Task { if await !store.activate(steps, hevy) { form = .activating } }
+            Task { if await !store.activate(steps, gym) { form = .activating } }
         } else {
             store.update { $0.setSteps(enabled: false) }
         }

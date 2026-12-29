@@ -29,10 +29,10 @@ final class FollowUpStore: ObservableObject {
         isOpen = true
     }
 
-    func update(_ store: Store, _ steps: StepsService, _ hevy: HevyService) {
+    func update(_ store: Store, _ steps: StepsService, _ gym: GymStore) {
         open()
         var f = followUp
-        f.update(store.journal, walk: steps.pastWalk, sessions: hevy.past(before: store.journal.date, days: Activity.days), weighIns: steps.weighIns ?? [])
+        f.update(store.journal, walk: steps.pastWalk, sessions: gym.past(before: store.journal.date, days: Activity.days), weighIns: steps.weighIns ?? [])
         set(f)
     }
 

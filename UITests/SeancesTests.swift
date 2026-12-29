@@ -1,9 +1,9 @@
 import XCTest
 
-/// Onglet Séances, avec un faux compte Hevy (voir DemoHevy.swift).
+/// Onglet Séances, avec des données d'essai (voir DemoGym.swift).
 final class SeancesTests: XCTestCase {
     private let app = XCUIApplication()
-    private let base = ["-hevy-essai", "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
+    private let base = ["-essai", "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
 
     override func setUp() { continueAfterFailure = false }
 
@@ -44,11 +44,9 @@ final class SeancesTests: XCTestCase {
     private func text(_ part: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch }
     private func back() { app.navigationBars.buttons.firstMatch.tap() }
 
+    /// App neuve avec les séances et les routines d'essai.
     private func takeOver(_ more: [String] = []) {
-        launch(["-hevy-neuf"] + more)
-        wait(app.buttons["Reprendre mes séances et routines"])
-        capture("01-avant-reprise")
-        app.buttons["Reprendre mes séances et routines"].tap()
+        launch(["-essai-neuf", "-essai-seances"] + more)
         wait(button("Prochaine séance"), 15)
     }
 
@@ -102,7 +100,7 @@ final class SeancesTests: XCTestCase {
     func testReprisePuisRoutines() {
         takeOver()
         capture("02-routines")
-        XCTAssertFalse(app.buttons["Reprendre mes séances et routines"].exists)
+        XCTAssertFalse(text("Hevy").exists)
 
         openFolder()
         button("Haut du corps, Pecs et dos").tap()
@@ -187,12 +185,8 @@ final class SeancesTests: XCTestCase {
         back()
         wait(app.buttons["Toutes mes séances (33)"])
 
-        // Refaire la reprise ne ramène pas la séance supprimée et ne crée pas de doublon
         app.buttons["Réglages"].tap()
-        reveal(app.buttons["Refaire la reprise"])
-        app.buttons["Refaire la reprise"].tap()
-        wait(app.buttons["Refaire la reprise"], 15)
-        wait(text("33 séances"))
+        XCTAssertFalse(text("Hevy").exists)
         app.swipeUp()
         reveal(app.links.firstMatch.exists ? app.links.firstMatch : app.buttons["Exercise data by RepDB (repdb.co)"])
         capture("12-reglages")
@@ -249,17 +243,22 @@ final class SeancesTests: XCTestCase {
         app.buttons["Voir la fiche"].tap()
     }
 
-    func testRepriseInterrompue() {
-        launch(["-hevy-neuf", "-hevy-panne"])
-        wait(app.buttons["Reprendre mes séances et routines"])
-        app.buttons["Reprendre mes séances et routines"].tap()
-        wait(text("Rien n'a été changé"))
-        XCTAssertTrue(app.staticTexts["Aucune routine."].exists)
-        capture("18-reprise-interrompue")
-        launch()
-        wait(app.buttons["Reprendre mes séances et routines"])
+    func testSansSeance() {
+        launch(["-essai-neuf"])
+        wait(app.staticTexts["Aucune routine."])
+        XCTAssertFalse(text("Hevy").exists)
+        capture("18-sans-seance")
         app.buttons["Historique"].tap()
         wait(app.staticTexts["Aucune séance."])
+        app.buttons["Aujourd'hui"].tap()
+        wait(app.staticTexts["Bilan du jour"])
+        XCTAssertFalse(text("pas de séance").exists)
+        app.buttons["Réglages"].tap()
+        wait(app.switches["Pas du jour"].firstMatch)
+        XCTAssertFalse(text("Hevy").exists)
+        capture("19-reglages")
+        app.swipeUp()
+        XCTAssertFalse(text("Hevy").exists)
     }
 
     func testSeanceALaSalle() {
@@ -345,8 +344,7 @@ final class SeancesTests: XCTestCase {
         XCTAssertFalse(app.buttons["Revenir à la séance"].exists)
         app.buttons["Séances"].tap()
         app.buttons["Historique"].tap()
-        // La séance d'essai du jour, notée dans Hevy au même moment, n'est pas comptée deux fois
-        wait(app.buttons["Toutes mes séances (34)"])
+        wait(app.buttons["Toutes mes séances (35)"])
         capture("11-historique")
 
         button("Bas du corps").tap()
@@ -359,6 +357,15 @@ final class SeancesTests: XCTestCase {
         app.alerts.buttons["Abandonner"].tap()
         // L'écran de séance finit de se fermer
         sleep(1)
+        app.navigationBars.buttons["Modifier la séance"].tap()
+        app.buttons["Supprimer"].tap()
+        wait(text("Elle ne comptera plus"))
+        app.buttons["Supprimer"].firstMatch.tap()
+        // Une autre séance est notée aujourd'hui : la journée reste une journée de séance
+        app.buttons["Aujourd'hui"].tap()
+        wait(button("Type de jour : Sèche sport"))
+        app.buttons["Séances"].tap()
+        button("Haut du corps").tap()
         app.navigationBars.buttons["Modifier la séance"].tap()
         app.buttons["Supprimer"].tap()
         wait(text("Elle ne comptera plus"))
@@ -437,14 +444,17 @@ final class SeancesTests: XCTestCase {
         sleep(6)
         launch(["-sans-internet"])
         app.buttons["Records"].tap()
+        reveal(button("Tirage poitrine"))
         button("Tirage poitrine").tap()
         wait(app.staticTexts["Consigne"])
         wait(app.images["Image de l'exercice"].firstMatch)
         capture("16-fiche-sans-internet")
-        // Les séances déjà reprises comptent toujours dans les dépenses
+        // Les séances comptent dans les dépenses
         launch(["-sans-internet"])
         app.buttons["Aujourd'hui"].tap()
-        wait(text("Séance Hevy"))
+        wait(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Séance,'")).firstMatch)
+        XCTAssertFalse(text("Hevy").exists)
+        capture("18-accueil-seance")
         app.buttons["Séances"].tap()
         // Exercice jamais ouvert : sa fiche s'affiche sans image
         openPicker()
@@ -628,13 +638,11 @@ final class SeancesTests: XCTestCase {
     }
 
     func testRecords() {
-        launch(["-hevy-neuf", "-seances-130"])
+        launch(["-essai-neuf"])
         app.buttons["Records"].tap()
         wait(app.staticTexts["Aucun record."])
         capture("27-records-vide")
-        app.buttons["Routines"].tap()
-        app.buttons["Reprendre mes séances et routines"].tap()
-        wait(button("Prochaine séance"), 15)
+        takeOver(["-seances-130"])
         app.buttons["Records"].tap()
         wait(app.staticTexts["Records"])
         wait(button("Relevé de bassin"))
@@ -665,7 +673,7 @@ final class SeancesTests: XCTestCase {
 
     func testRecordsGrandTexte() {
         for (name, size) in [("normal", "L"), ("grand", "XXXL"), ("tres-grand", "AccessibilityXXXL")] {
-            launch(["-hevy-neuf", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            launch(["-essai-neuf", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
             for s in ["Routines", "Historique", "Records", "Analyse"] {
                 let b = app.buttons[s]
                 wait(b)
@@ -750,7 +758,7 @@ final class SeancesTests: XCTestCase {
     }
 
     func testAutoSansMesures() {
-        launch(["-hevy-neuf"])
+        launch(["-essai-neuf"])
         app.buttons["Aujourd'hui"].tap()
         let before = goal()
         choose("Auto")
@@ -804,7 +812,7 @@ final class SeancesTests: XCTestCase {
     }
 
     func testAnalyseSansDonnees() {
-        launch(["-hevy-neuf"])
+        launch(["-essai-neuf"])
         app.buttons["Analyse"].tap()
         wait(text("Aucun jour terminé noté"))
         wait(text("Aucune séance notée"))
@@ -1005,7 +1013,7 @@ final class SeancesTests: XCTestCase {
         for gone in ["Exporter", "Restaurer un fichier"] { XCTAssertFalse(app.buttons[gone].exists, gone) }
 
         // App neuve, même dépôt : la bonne sauvegarde n'est pas écrasée
-        relaunch(["-hevy-neuf", "-github-garde"])
+        relaunch(["-essai-neuf", "-github-garde"])
         link()
         reveal(app.buttons["Sauvegarde"])
         wait(text("Une réponse est attendue"))

@@ -5,7 +5,7 @@ struct BodyForm: View {
     var enablesSteps = true
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
-    @EnvironmentObject private var hevy: HevyService
+    @EnvironmentObject private var gym: GymStore
     @Environment(\.dismiss) private var dismiss
     @State private var weight = ""
     @State private var height = ""
@@ -102,7 +102,7 @@ struct BodyForm: View {
             if enablesSteps { $0.setSteps(enabled: true) }
         }
         dismiss()
-        Task { await store.refresh(steps, hevy) }
+        Task { await store.refresh(steps, gym) }
     }
 
     private func fill(from m: BodyMeasures) {

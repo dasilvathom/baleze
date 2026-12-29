@@ -146,7 +146,7 @@ extension RoutineFile.Item {
         return r
     }
 
-    /// La routine de l'app. Ce que le fichier ne dit pas (identifiants, origine Hevy) est repris de l'ancienne.
+    /// La routine de l'app. Ce que le fichier ne dit pas (identifiants, origine) est repris de l'ancienne.
     func routine(old: Routine?) -> Routine {
         var r = old ?? Routine(id: id, name: nom)
         r.name = nom

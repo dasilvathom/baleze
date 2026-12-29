@@ -5,7 +5,7 @@ struct AveragesView: View {
     let pastRead: Bool
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
-    @EnvironmentObject private var hevy: HevyService
+    @EnvironmentObject private var gym: GymStore
     @Environment(\.scenePhase) private var phase
     @State private var picked: String?
 
@@ -21,7 +21,7 @@ struct AveragesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 ScreenHeader(title: "7 jours")
                 if shownDays.isEmpty {
-                    if !pastRead || hevy.loading {
+                    if !pastRead {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
                     } else {
                         Card {
@@ -197,10 +197,6 @@ struct AveragesView: View {
         } else if StepCalories(steps: 0, weightKg: s.weightKg, heightCm: s.heightCm) == nil || s.sex == nil || s.birthYear == nil {
             Note("Complète tes mesures dans les Réglages pour voir la dépense et le déficit.")
         }
-        if let error = hevy.error {
-            Note(error)
-            Button("Réessayer") { Task { await store.refresh(steps, hevy) } }.font(.callout.weight(.bold)).frame(minHeight: 44)
-        }
     }
 
     // MARK: Protéines
@@ -286,11 +282,11 @@ struct AveragesView: View {
     // MARK: Calculs
 
     private func expense(_ key: String) -> DayExpense? {
-        journal.expense(on: key, walk: steps.pastWalk, sessions: hevy.past(before: journal.date))
+        journal.expense(on: key, walk: steps.pastWalk, sessions: gym.past(before: journal.date))
     }
 
     private func spent(_ key: String) -> Double? {
-        journal.spent(on: key, walk: steps.pastWalk, sessions: hevy.past(before: journal.date))
+        journal.spent(on: key, walk: steps.pastWalk, sessions: gym.past(before: journal.date))
     }
 
     /// nil sans aliment noté : le jour ne compte pas pour 0 calorie.

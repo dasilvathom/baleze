@@ -13,7 +13,6 @@ struct FinishView: View {
     @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
-    @EnvironmentObject private var hevy: HevyService
 
     init(live: LiveWorkout, end: Date, back: @escaping () -> Void) {
         self.live = live
@@ -128,7 +127,7 @@ struct FinishView: View {
     /// Objectif Auto avec cette séance, s'il change.
     private func auto(_ w: Workout) -> AutoDay? {
         guard store.journal.autoDay != nil, DateKey.from(w.start) == store.journal.date,
-              let new = store.autoDay(steps, hevy, gym, isTraining: false, adding: w.session(gym.exercises)), new.targets.kcal != store.journal.targets.kcal else { return nil }
+              let new = store.autoDay(steps, gym, isTraining: false, adding: w.session(gym.exercises)), new.targets.kcal != store.journal.targets.kcal else { return nil }
         return new
     }
 

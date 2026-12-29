@@ -1,6 +1,6 @@
 import Foundation
 
-/// Séance de musculation lue dans Hevy.
+/// Séance de musculation, réduite à ce qui sert au calcul des calories.
 struct GymSession: Equatable, Identifiable {
     let id: String
     let title: String
@@ -14,12 +14,6 @@ struct GymSession: Equatable, Identifiable {
     func kcal(weightKg: Double?) -> Double? {
         guard let w = weightKg, StepCalories.weightRange.contains(w) else { return nil }
         return GymEnergy.kcal(exercises: exercises, hours: end.timeIntervalSince(start) / 3600, weightKg: w)
-    }
-
-    func classified(_ kinds: [String: ExerciseKind]) -> GymSession {
-        var copy = self
-        for i in copy.exercises.indices { copy.exercises[i].kind = kinds[copy.exercises[i].templateID] }
-        return copy
     }
 }
 
@@ -45,68 +39,5 @@ struct DayExpense: Equatable {
         walk = walkSteps.flatMap { StepCalories(steps: $0, weightKg: w, heightCm: heightCm)?.kcal }
         sport = sessions.map { $0.reduce(0) { $0 + ($1.kcal(weightKg: w) ?? 0) } }
         if walk == nil && sport == nil { return nil }
-    }
-}
-
-/// Réponses de `https://api.hevyapp.com/v1/workouts` et `/v1/exercise_templates`, réduites à ce que l'app utilise.
-enum HevyResponse {
-    static func page(from data: Data) throws -> (sessions: [GymSession], pageCount: Int) {
-        let page = try JSONDecoder().decode(Page.self, from: data)
-        let sessions: [GymSession] = page.workouts.compactMap { w in
-            guard let start = date(w.start_time), let end = date(w.end_time), end >= start else { return nil }
-            let exercises = (w.exercises ?? []).map { e in
-                GymExercise(templateID: e.exercise_template_id ?? "", kind: nil, sets: (e.sets ?? []).map {
-                    GymSet(weightKg: $0.weight_kg, reps: $0.reps, seconds: $0.duration_seconds, meters: $0.distance_meters)
-                })
-            }
-            return GymSession(id: w.id, title: w.title ?? "", start: start, end: end, exercises: exercises)
-        }
-        return (sessions, page.page_count ?? 1)
-    }
-
-    static func kinds(from data: Data) throws -> (kinds: [String: ExerciseKind], pageCount: Int) {
-        let page = try JSONDecoder().decode(TemplatePage.self, from: data)
-        let pairs = page.exercise_templates.map {
-            ($0.id, ExerciseKind(primary: $0.primary_muscle_group ?? "", secondary: $0.secondary_muscle_groups ?? []))
-        }
-        return (Dictionary(pairs, uniquingKeysWith: { $1 }), page.page_count ?? 1)
-    }
-
-    static func date(_ text: String) -> Date? {
-        let f = ISO8601DateFormatter()
-        if let d = f.date(from: text) { return d }
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.date(from: text)
-    }
-
-    private struct Page: Decodable {
-        let page_count: Int?
-        let workouts: [Workout]
-    }
-    private struct Workout: Decodable {
-        let id: String
-        let title: String?
-        let start_time: String
-        let end_time: String
-        let exercises: [Exercise]?
-    }
-    private struct Exercise: Decodable {
-        let exercise_template_id: String?
-        let sets: [WorkSet]?
-    }
-    private struct WorkSet: Decodable {
-        let weight_kg: Double?
-        let reps: Double?
-        let duration_seconds: Double?
-        let distance_meters: Double?
-    }
-    private struct TemplatePage: Decodable {
-        let page_count: Int?
-        let exercise_templates: [Template]
-    }
-    private struct Template: Decodable {
-        let id: String
-        let primary_muscle_group: String?
-        let secondary_muscle_groups: [String]?
     }
 }

@@ -3,7 +3,7 @@ import UIKit
 
 /// Faux dépôt privé pour les tests d'écran, gardé dans un fichier du simulateur. Rien ne part sur internet.
 /// - « -github-claude » : Claude vient de renommer la première routine
-/// - « -github-garde » : avec « -hevy-neuf », l'app est neuve mais le dépôt reste
+/// - « -github-garde » : avec « -essai-neuf », l'app est neuve mais le dépôt reste
 /// - « -github-invalide » : routines.json est coupé
 enum DemoGitHub {
     static let state = URL.applicationSupportDirectory.appendingPathComponent("lien-essai.json")
@@ -28,7 +28,7 @@ enum DemoGitHub {
     private static var saved: [Saved] = []
 
     static func install(_ arguments: [String]) {
-        if arguments.contains("-hevy-neuf") {
+        if arguments.contains("-essai-neuf") {
             for url in [state, advice, URL.applicationSupportDirectory.appendingPathComponent("avant-restauration-essai.json")] + (arguments.contains("-github-garde") ? [] : [file, old]) { try? FileManager.default.removeItem(at: url) }
             secret.delete()
         }

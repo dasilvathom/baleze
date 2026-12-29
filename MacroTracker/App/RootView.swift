@@ -26,7 +26,7 @@ struct RootView: View {
     @EnvironmentObject private var advice: AdviceStore
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
-    @EnvironmentObject private var hevy: HevyService
+    @EnvironmentObject private var gym: GymStore
     @EnvironmentObject private var live: LiveStore
     @StateObject private var draft = FoodDraft()
     @State private var tab = Tab.today
@@ -43,7 +43,7 @@ struct RootView: View {
             Group {
                 switch tab {
                 case .today: HomeView(pastRead: pastRead)
-                case .gym: SeancesView(path: $gymPath, section: $gymSection, openSettings: { tab = .settings }, openTargets: { settingsPath = [.targets]; tab = .settings })
+                case .gym: SeancesView(path: $gymPath, section: $gymSection, openTargets: { settingsPath = [.targets]; tab = .settings })
                 case .week: AveragesView(pastRead: pastRead)
                 case .settings: SettingsView(path: $settingsPath)
                 }
@@ -73,8 +73,8 @@ struct RootView: View {
             tab = .gym
         }
         .modifier(AutoFollower())
-        .task(id: PastSteps(store.journal, hevy)) {
-            await PastSteps(store.journal, hevy).read(steps)
+        .task(id: PastSteps(store.journal, gym)) {
+            await PastSteps(store.journal, gym).read(steps)
             if !Task.isCancelled { pastRead = true }
         }
     }
@@ -123,9 +123,9 @@ struct PastSteps: Equatable {
     let sessions: [GymSession]
     let enabled: Bool
 
-    @MainActor init(_ journal: Journal, _ hevy: HevyService) {
+    @MainActor init(_ journal: Journal, _ gym: GymStore) {
         days = DateKey.before(journal.date, count: Activity.days)
-        sessions = hevy.past(before: journal.date, days: Activity.days) ?? []
+        sessions = gym.past(before: journal.date, days: Activity.days) ?? []
         enabled = journal.settings.stepsEnabled
     }
 

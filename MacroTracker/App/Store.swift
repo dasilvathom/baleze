@@ -51,33 +51,10 @@ final class Store: ObservableObject {
         return !saveFailed
     }
 
-    /// Met à jour les pas, le poids et la taille, puis les séances Hevy.
-    func refresh(_ steps: StepsService, _ hevy: HevyService) async {
-        let known = hevy.today
-        await refreshSteps(steps, sessions: known)
-        await hevy.refresh()
-        // Les pas de la séance ne doivent pas être comptés aussi dans la marche
-        if hevy.today != known { await refreshSteps(steps, sessions: hevy.today) }
-    }
-
-    /// Relit seulement les pas, pour suivre la journée pendant que l'app est ouverte.
-    func refreshLive(_ steps: StepsService, _ hevy: HevyService) async {
+    /// Met à jour les pas, le poids et la taille. Les pas d'une séance ne sont pas comptés aussi dans la marche.
+    func refresh(_ steps: StepsService, _ gym: GymStore) async {
         refreshDay()
-        await refreshSteps(steps, sessions: hevy.today)
-    }
-
-    /// Essaie la clé Hevy, puis complète le poids avec Santé si possible : il sert à estimer les calories.
-    func connect(_ hevy: HevyService, key: String, _ steps: StepsService) async -> Bool {
-        guard await hevy.connect(key: key) else { return false }
-        await steps.readBody()
-        apply(steps.body)
-        await refreshSteps(steps, sessions: hevy.today)
-        return true
-    }
-
-    func disconnect(_ hevy: HevyService, _ steps: StepsService) async {
-        hevy.disconnect()
-        await refreshSteps(steps, sessions: hevy.today)
+        await refreshSteps(steps, sessions: gym.today)
     }
 
     private func refreshSteps(_ steps: StepsService, sessions: [GymSession]) async {
@@ -87,13 +64,13 @@ final class Store: ObservableObject {
     }
 
     /// Active les pas si le poids et la taille sont connus. Renvoie false s'il faut les demander.
-    func activate(_ steps: StepsService, _ hevy: HevyService) async -> Bool {
+    func activate(_ steps: StepsService, _ gym: GymStore) async -> Bool {
         await steps.readBody()
         apply(steps.body)
         let s = journal.settings
         guard StepCalories(steps: 0, weightKg: s.weightKg, heightCm: s.heightCm) != nil else { return false }
         update { $0.setSteps(enabled: true) }
-        await refresh(steps, hevy)
+        await refresh(steps, gym)
         return true
     }
 

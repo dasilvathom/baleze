@@ -3,10 +3,7 @@ import SwiftUI
 /// Prochaine séance et liste des routines, rangées par dossier.
 struct RoutinesView: View {
     @Binding var path: [GymPage]
-    let openSettings: () -> Void
     @EnvironmentObject private var gym: GymStore
-    @EnvironmentObject private var hevy: HevyService
-    @EnvironmentObject private var catalog: ExerciseCatalog
     @State private var naming: Naming?
     @State private var name = ""
     @State private var deleting: RoutineFolder?
@@ -16,7 +13,6 @@ struct RoutinesView: View {
     private var library: GymLibrary { gym.library }
 
     var body: some View {
-        if library.imported == nil { takeOver }
         if let next = library.nextRoutine() { hero(next.routine, next.days) }
         Card(spacing: 8) {
             HStack {
@@ -52,20 +48,6 @@ struct RoutinesView: View {
         .confirmationDialog("Supprimer le dossier « \(deleting?.name ?? "") » ? Ses routines sont gardées.",
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { f in
             Button("Supprimer", role: .destructive) { gym.update { $0.deleteFolder(f.id) } }
-        }
-    }
-
-    // MARK: Reprise
-
-    private var takeOver: some View {
-        Card {
-            CardTitle("Mes séances Hevy")
-            if hevy.connected {
-                HevyImportButton(title: "Reprendre mes séances et routines")
-            } else {
-                Note("Hevy n'est pas connecté.")
-                Button("Connecter Hevy", action: openSettings).buttonStyle(.wide)
-            }
         }
     }
 
@@ -141,28 +123,6 @@ struct RoutinesView: View {
         case .rename(var f):
             f.name = clean
             gym.update { $0.save(f) }
-        }
-    }
-}
-
-/// Lance la reprise et montre où elle en est.
-struct HevyImportButton: View {
-    let title: String
-    var style = WideButton.wide
-    @EnvironmentObject private var gym: GymStore
-    @EnvironmentObject private var catalog: ExerciseCatalog
-
-    var body: some View {
-        if let p = gym.importing {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Reprise en cours…").font(.callout.weight(.semibold))
-                ProgressView(value: p).tint(Theme.fill(.kcal))
-            }
-            .frame(minHeight: 48)
-        } else {
-            if let e = gym.importError { Text(e).font(.subheadline).foregroundStyle(Theme.bad).fixedSize(horizontal: false, vertical: true) }
-            // Hors de l'écran : la reprise continue si on change d'onglet
-            Button(title) { Task { await gym.importHevy(matches: catalog.french.matches) } }.buttonStyle(style)
         }
     }
 }

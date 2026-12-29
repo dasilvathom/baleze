@@ -24,7 +24,7 @@ final class StepsService: ObservableObject {
     /// Dernier poids et dernière taille trouvés dans Santé (vide sans accès à Santé).
     @Published private(set) var body = BodyMeasures()
 
-    /// Pas faits pendant les séances Hevy du jour : leurs calories sont déjà dans celles de la séance.
+    /// Pas faits pendant les séances du jour : leurs calories sont déjà dans celles de la séance.
     @Published private(set) var sessionSteps = 0
 
     /// Pas des jours passés, sans ceux faits pendant les séances. Un jour absent n'a pas pu être lu.
@@ -54,7 +54,7 @@ final class StepsService: ObservableObject {
     /// Lit les pesées des 30 derniers jours. Vide sans accès à Santé.
     func readWeighIns() async {
         #if DEBUG
-        if DemoHevy.hasFood { weighIns = DemoHevy.weighIns; return }
+        if DemoGym.hasFood { weighIns = DemoGym.weighIns; return }
         #endif
         var found: [WeighIn] = []
         #if SANTE
@@ -66,7 +66,7 @@ final class StepsService: ObservableObject {
     /// Lit les pas depuis minuit (dont ceux faits pendant les séances), et au passage le poids et la taille.
     func refresh(sessions: [GymSession]) async {
         #if DEBUG
-        if DemoHevy.hasFood { state = .ready(steps: 4200, source: .health); return }
+        if DemoGym.hasFood { state = .ready(steps: 4200, source: .health); return }
         #endif
         if case .ready = state {} else { state = .loading }
         let now = Date()
@@ -109,7 +109,7 @@ final class StepsService: ObservableObject {
     func readPast(days: [String], sessions: [GymSession]) async {
         defer { if !Task.isCancelled { pastRead = true } }
         #if DEBUG
-        if DemoHevy.hasFood { pastWalk = DemoHevy.walk; return }
+        if DemoGym.hasFood { pastWalk = DemoGym.walk; return }
         #endif
         #if SANTE
         if await authorizeHealth() {

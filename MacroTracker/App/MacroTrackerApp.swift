@@ -4,7 +4,6 @@ import SwiftUI
 struct MacroTrackerApp: App {
     @StateObject private var store = Store(file: Self.journalFile)
     @StateObject private var steps = StepsService()
-    @StateObject private var hevy = HevyService()
     @StateObject private var gym = GymStore(file: Self.gymFile)
     @StateObject private var live = LiveStore(file: Self.liveFile)
     @StateObject private var catalog = ExerciseCatalog()
@@ -16,57 +15,58 @@ struct MacroTrackerApp: App {
 
     init() {
         #if DEBUG
-        DemoHevy.install()
+        DemoGym.install()
         #endif
+        Secret.forgetHevy()
         // Dès le lancement, même en arrière-plan ou depuis une notification
         _ = Self.advice
     }
 
     private static let advice: AdviceStore = {
         #if DEBUG
-        if DemoHevy.isOn { return AdviceStore(file: DemoGitHub.advice, secret: DemoGitHub.secret, notifiesKey: "avis-notifies-essai") }
+        if DemoGym.isOn { return AdviceStore(file: DemoGitHub.advice, secret: DemoGitHub.secret, notifiesKey: "avis-notifies-essai") }
         #endif
         return AdviceStore()
     }()
 
     private static func makeFollow() -> FollowUpStore {
         #if DEBUG
-        if DemoHevy.isOn { return FollowUpStore(file: DemoHevy.follow) }
+        if DemoGym.isOn { return FollowUpStore(file: DemoGym.follow) }
         #endif
         return FollowUpStore()
     }
 
     private static var journalFile: URL {
         #if DEBUG
-        if DemoHevy.isOn { return DemoHevy.journal }
+        if DemoGym.isOn { return DemoGym.journal }
         #endif
         return Store.defaultFile
     }
 
     private static var liveFile: LiveFile {
         #if DEBUG
-        if DemoHevy.isOn { return DemoHevy.live }
+        if DemoGym.isOn { return DemoGym.live }
         #endif
         return .standard
     }
 
     private static var gymFile: GymFile {
         #if DEBUG
-        if DemoHevy.isOn { return DemoHevy.file }
+        if DemoGym.isOn { return DemoGym.file }
         #endif
         return .standard
     }
 
     private static func makeClaude() -> ClaudeStore {
         #if DEBUG
-        if DemoHevy.isOn { return ClaudeStore(file: DemoGitHub.state, secret: DemoGitHub.secret) }
+        if DemoGym.isOn { return ClaudeStore(file: DemoGitHub.state, secret: DemoGitHub.secret) }
         #endif
         return ClaudeStore()
     }
 
     private static func makeHealth() -> HealthExport {
         #if DEBUG
-        if DemoHevy.isOn { return HealthExport(file: DemoHevy.health) }
+        if DemoGym.isOn { return HealthExport(file: DemoGym.health) }
         #endif
         return HealthExport()
     }
@@ -79,7 +79,6 @@ struct MacroTrackerApp: App {
             RootView()
                 .environmentObject(store)
                 .environmentObject(steps)
-                .environmentObject(hevy)
                 .environmentObject(gym)
                 .environmentObject(live)
                 .environmentObject(catalog)
@@ -94,7 +93,7 @@ struct MacroTrackerApp: App {
                     while phase == .active {
                         try? await Task.sleep(nanoseconds: 60_000_000_000)
                         if Task.isCancelled { return }
-                        await store.refreshLive(steps, hevy)
+                        await store.refresh(steps, gym)
                         if gym.isOpen { store.follow(gym.library) }
                         // Rattrape un envoi qui n'a pas pu se faire
                         if claude.error != nil { await claude.sync() }
@@ -109,9 +108,9 @@ struct MacroTrackerApp: App {
                 }
                 .onReceive(claude.$state.map(\.repo).removeDuplicates().dropFirst()) { advice.use($0) }
                 // Les pas et les pesées des jours passés viennent d'être lus, ou le jour a changé
-                .onReceive(steps.$pastWalk.dropFirst().receive(on: DispatchQueue.main)) { _ in follow.update(store, steps, hevy) }
-                .onReceive(steps.$weighIns.dropFirst().receive(on: DispatchQueue.main)) { _ in follow.update(store, steps, hevy) }
-                .onReceive(store.$journal.map(\.history).removeDuplicates().debounce(for: .seconds(1), scheduler: DispatchQueue.main)) { _ in follow.update(store, steps, hevy) }
+                .onReceive(steps.$pastWalk.dropFirst().receive(on: DispatchQueue.main)) { _ in follow.update(store, steps, gym) }
+                .onReceive(steps.$weighIns.dropFirst().receive(on: DispatchQueue.main)) { _ in follow.update(store, steps, gym) }
+                .onReceive(store.$journal.map(\.history).removeDuplicates().debounce(for: .seconds(1), scheduler: DispatchQueue.main)) { _ in follow.update(store, steps, gym) }
                 .onReceive(gym.$library) { if gym.isOpen { store.follow($0) } }
                 .onReceive(gym.$library.dropFirst().debounce(for: .seconds(1), scheduler: DispatchQueue.main)) { _ in
                     claude.syncSoon()
@@ -119,14 +118,8 @@ struct MacroTrackerApp: App {
                 }
                 // Table de noms plus récente que celle des exercices déjà enregistrés
                 .task { gym.update { $0.apply(catalog.french) } }
-                // Une séance modifiée ou supprimée dans Balèze change aussi les calories dépensées
-                .onReceive(gym.$changes) { changes in
-                    guard changes != hevy.changes else { return }
-                    let before = hevy.today
-                    hevy.changes = changes
-                    if hevy.today != before { Task { await store.refreshLive(steps, hevy) } }
-                }
-                .onReceive(hevy.$workouts) { recent in Task { await gym.add(recent, matches: catalog.french.matches) } }
+                // Une séance ajoutée, modifiée ou supprimée change aussi les pas à ne pas compter deux fois
+                .onReceive(gym.$sessions.map(GymStore.today).removeDuplicates().dropFirst()) { _ in Task { await store.refresh(steps, gym) } }
                 .alert("Tes séances n'ont pas pu être enregistrées", isPresented: $gym.saveFailed) { Button("OK") {} } message: {
                     Text("Vérifie la place libre sur l'iPhone, puis relance Balèze.")
                 }
@@ -149,7 +142,7 @@ struct MacroTrackerApp: App {
             store.refreshDay()
             if gym.isOpen { store.follow(gym.library) }
             Task {
-                await store.refresh(steps, hevy)
+                await store.refresh(steps, gym)
                 if store.journal.settings.stepsEnabled { await steps.readWeighIns() }
             }
             Task { await advice.refresh() }

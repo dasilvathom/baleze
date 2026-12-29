@@ -29,7 +29,7 @@ struct LoggedSet: Codable, Equatable, Identifiable {
     var repMax: Int?
     var seconds: Double?
     var meters: Double?
-    /// Étages ou pas, pour les rares machines que Hevy compte ainsi.
+    /// Étages ou pas, pour les rares machines comptées ainsi.
     var custom: Double?
 
     init(id: UUID = UUID(), type: SetType = .normal, weightKg: Double? = nil, reps: Double? = nil, repMin: Int? = nil, repMax: Int? = nil,
@@ -125,10 +125,10 @@ extension [ExerciseEntry] {
     }
 }
 
-/// Ce qui vient de Hevy et y est retrouvé d'une reprise à l'autre.
+/// Origine de ce qui a été repris de Hevy avant le retrait du lien. L'identifiant sert encore au calcul des calories.
 struct HevyOrigin: Codable, Equatable {
     var id: String
-    /// Titre dans Hevy, gardé tel quel.
+    /// Titre d'origine.
     var title = ""
     var updated: Date?
 }
@@ -145,7 +145,7 @@ struct Exercise: Codable, Equatable, Identifiable {
     /// Fiche RepDB qui donne l'image et la consigne.
     var repdbID: String?
     var isCustom = false
-    /// Modifié dans Balèze : la reprise n'y touche plus.
+    /// Modifié dans Balèze : la table des noms n'y touche plus.
     var edited = false
 
     init(id: String, name: String, muscle: Muscle = .other, others: [Muscle] = [], equipment: Equipment = .other, tracking: Tracking = .weightReps,
@@ -259,8 +259,7 @@ extension ExerciseEntry {
     func volumeKg(warmup: Bool) -> Double { (warmup ? sets : workingSets).reduce(0) { $0 + max($1.weightKg ?? 0, 0) * max($1.reps ?? 0, 0) } }
 }
 
-/// Séances, routines et exercices. Enregistré dans un seul fichier, à part du journal :
-/// une reprise est donc écrite en entier ou pas du tout.
+/// Séances, routines et exercices. Enregistré dans un seul fichier, à part du journal.
 struct GymLibrary: Codable, Equatable {
     static let currentVersion = 1
 
@@ -270,10 +269,6 @@ struct GymLibrary: Codable, Equatable {
     var routines: [Routine] = []
     /// De la plus récente à la plus ancienne.
     var workouts: [Workout] = []
-    /// Identifiants Hevy supprimés dans Balèze : une nouvelle reprise ne les ramène pas.
-    var deletedHevy: Set<String> = []
-    /// Date de la dernière reprise complète. nil : jamais faite.
-    var imported: Date?
     var settings = GymSettings()
 
     init() {}
@@ -285,8 +280,6 @@ struct GymLibrary: Codable, Equatable {
         folders = c.readList(.folders)
         routines = c.readList(.routines)
         workouts = c.readList(.workouts)
-        deletedHevy = Set(c.readList(.deletedHevy) as [String])
-        imported = c.read(.imported)
         settings = c.read(.settings) ?? GymSettings()
     }
 
@@ -313,7 +306,6 @@ struct GymLibrary: Codable, Equatable {
 
     mutating func deleteExercise(_ id: String) {
         guard !isUsed(id) else { return }
-        if let h = exercise(id)?.hevy?.id { deletedHevy.insert(h) }
         exercises.removeAll { $0.id == id }
     }
 
@@ -324,7 +316,6 @@ struct GymLibrary: Codable, Equatable {
     }
 
     mutating func deleteRoutine(_ id: String) {
-        if let h = routine(id)?.hevy?.id { deletedHevy.insert(h) }
         routines.removeAll { $0.id == id }
     }
 
@@ -336,7 +327,6 @@ struct GymLibrary: Codable, Equatable {
 
     /// Supprime le dossier et garde ses routines.
     mutating func deleteFolder(_ id: String) {
-        if let h = folders.first(where: { $0.id == id })?.hevy?.id { deletedHevy.insert(h) }
         folders.removeAll { $0.id == id }
         for i in routines.indices where routines[i].folderID == id {
             routines[i].folderID = nil
@@ -348,14 +338,41 @@ struct GymLibrary: Codable, Equatable {
         var w = w
         w.edited = true
         if let i = workouts.firstIndex(where: { $0.id == w.id }) { workouts[i] = w } else { workouts.append(w) }
-        // La même séance notée aussi dans Hevy : celle de Balèze suffit
-        if w.hevy == nil { workouts.removeAll { $0.hevy != nil && !$0.edited && GymOverlap.same($0.start, $0.end, w.start, w.end) } }
         workouts.sort { $0.start > $1.start }
     }
 
     mutating func deleteWorkout(_ id: String) {
-        if let h = workouts.first(where: { $0.id == id })?.hevy?.id { deletedHevy.insert(h) }
         workouts.removeAll { $0.id == id }
+    }
+}
+
+extension GymLibrary {
+    /// Applique une table de noms et de correspondances plus récente aux exercices déjà là.
+    mutating func apply(_ french: RepDBFrench) {
+        for i in exercises.indices {
+            if let h = exercises[i].hevy?.id, exercises[i].repdbID == nil { exercises[i].repdbID = french.hevy[h] }
+            // Un exercice repris garde le nom qu'il avait
+            guard exercises[i].hevy == nil, !exercises[i].edited, !exercises[i].isCustom, let name = exercises[i].repdbID.flatMap({ french.names[$0] }) else { continue }
+            exercises[i].name = name
+        }
+    }
+
+    /// Séances assez récentes pour compter dans les dépenses, de la plus récente à la plus ancienne.
+    func recentSessions(now: Date = Date()) -> [GymSession] {
+        let byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return workouts.filter { $0.start > now.addingTimeInterval(-Double(Activity.days + 2) * 86400) }.map { $0.session(byID) }
+    }
+}
+
+extension Workout {
+    /// Même séance pour le calcul des calories, avec les identifiants d'exercices qu'il connaît.
+    func session(_ exercises: [String: Exercise]) -> GymSession {
+        GymSession(id: hevy?.id ?? id, title: name, start: start, end: end, exercises: entries.map { e in
+            let known = exercises[e.exerciseID]
+            return GymExercise(templateID: known?.hevy?.id ?? e.exerciseID,
+                               kind: known.map { ExerciseKind(primary: $0.muscle.rawValue, secondary: $0.others.map(\.rawValue)) },
+                               sets: e.sets.map { GymSet(weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds, meters: $0.meters) })
+        })
     }
 }
 
@@ -403,12 +420,6 @@ struct GymFile {
         library.version = GymLibrary.currentVersion
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(library).write(to: url, options: .atomic)
-    }
-
-    /// Copie de l'état actuel, avant une reprise.
-    func backup() throws {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        try keep(Data(contentsOf: url), as: "avant-reprise")
     }
 
     private func keep(_ data: Data, as name: String) throws { try data.write(to: beside(name), options: .atomic) }

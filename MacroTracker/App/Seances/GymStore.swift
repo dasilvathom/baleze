@@ -5,11 +5,8 @@ import SwiftUI
 @MainActor
 final class GymStore: ObservableObject {
     @Published private(set) var library = GymLibrary()
-    /// Ce que Balèze change aux séances lues dans Hevy, pour les calories.
-    @Published private(set) var changes = SessionChanges()
-    /// Part de la reprise déjà lue, de 0 à 1. nil si aucune reprise n'est en cours.
-    @Published private(set) var importing: Double?
-    @Published private(set) var importError: String?
+    /// Séances récentes, pour les calories.
+    @Published private(set) var sessions: [GymSession] = []
     @Published var saveFailed = false
     /// Dossiers de routines ouverts dans la liste. Un choix d'affichage : il reste sur cet iPhone.
     @Published private(set) var openFolders = Set(UserDefaults.standard.stringArray(forKey: GymStore.foldersKey) ?? [])
@@ -46,8 +43,8 @@ final class GymStore: ObservableObject {
         allRecords = nil
         revision += 1
         library = new
-        let c = new.sessionChanges
-        if c != changes { changes = c }
+        let s = new.recentSessions()
+        if s != sessions { sessions = s }
     }
 
     /// Applique un changement, puis enregistre un court instant après : une frappe ne réécrit pas tout le fichier à chaque lettre.
@@ -89,7 +86,7 @@ final class GymStore: ObservableObject {
 
     static var foldersKey: String {
         #if DEBUG
-        if DemoHevy.isOn { return "dossiers-ouverts-essai" }
+        if DemoGym.isOn { return "dossiers-ouverts-essai" }
         #endif
         return "dossiers-ouverts"
     }
@@ -101,7 +98,7 @@ final class GymStore: ObservableObject {
 
     /// Bibliothèque venue d'une sauvegarde. Faux si elle n'a pas pu être enregistrée : l'ancienne reste.
     func replace(_ new: GymLibrary) -> Bool {
-        guard isOpen, importing == nil else { return false }
+        guard isOpen else { return false }
         saving?.cancel()
         guard (try? file.save(new)) != nil else { return false }
         dirty = false
@@ -127,46 +124,19 @@ final class GymStore: ObservableObject {
 
     func kcal(_ w: Workout, weightKg: Double?) -> Double? { w.session(exercises).kcal(weightKg: weightKg) }
 
-    // MARK: Hevy
+    // MARK: Dépenses
 
-    /// Reprend tout. Rien ne change tant que la lecture n'est pas complète et enregistrée.
-    func importHevy(matches: HevyMatches) async {
-        guard importing == nil, let key = HevyKey.read() else { return }
-        guard isOpen else { importError = "Tes séances n'ont pas pu être ouvertes. Ferme Balèze puis relance-la."; return }
-        importing = 0
-        importError = nil
-        defer { importing = nil }
-        do {
-            let all = try await HevyClient(key: key).everything { page, count in
-                // Les routines et les exercices sont lus après les séances
-                self.progress(0.9 * Double(page) / Double(count))
-            }
-            flush()
-            var l = library
-            l.merge(all, matches: matches)
-            try file.backup()
-            try file.save(l)
-            show(l)
-            if all.skipped > 0 { importError = "\(all.skipped) élément\(all.skipped > 1 ? "s" : "") de Hevy illisible\(all.skipped > 1 ? "s" : ""), non repris. Le reste est enregistré." }
-        } catch let e as HevyError {
-            importError = (e.errorDescription ?? "") + " Rien n'a été changé."
-        } catch {
-            importError = "La reprise n'a pas pu être enregistrée. Rien n'a été changé."
-        }
+    var today: [GymSession] { Self.today(sessions) }
+
+    /// Séances du jour une fois celle-ci enregistrée.
+    func today(adding s: GymSession) -> [GymSession] { Self.today(sessions + [s]) }
+
+    static func today(_ all: [GymSession]) -> [GymSession] {
+        all.filter { Calendar.current.isDateInToday($0.start) }.sorted { $0.start < $1.start }
     }
 
-    private func progress(_ p: Double) { importing = p }
-
-    /// Ajoute à l'historique les séances que Hevy vient de donner.
-    func add(_ recent: [HevyWorkout], matches: HevyMatches) async {
-        guard isOpen, library.imported != nil, importing == nil, !recent.isEmpty else { return }
-        var templates: [HevyTemplate] = []
-        if !library.unknownExercises(in: recent).isEmpty {
-            // Sans les muscles, on attend la prochaine lecture plutôt que d'enregistrer un exercice incomplet
-            guard let key = HevyKey.read(), let read = try? await HevyClient(key: key).templates() else { return }
-            templates = read
-        }
-        guard importing == nil else { return }
-        update { $0.merge(recent: recent, templates: templates, matches: matches) }
+    /// nil si les séances n'ont pas pu être ouvertes : « pas de séance » serait faux.
+    func past(before today: String, days: Int = Journal.historyDays) -> [GymSession]? {
+        isOpen ? sessions.past(before: today, days: days) : nil
     }
 }

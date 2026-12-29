@@ -18,7 +18,7 @@ struct HealthPlan: Equatable {
 
     /// `sent` : ce qui a déjà été écrit, par séance. Une séance déjà écrite n'est pas renvoyée, même si Bob l'a retirée de Santé.
     init(_ l: GymLibrary, sent: [String: String], kcal: (Workout, _ weightKg: Double?) -> Double?, weightKg: Double?) {
-        // Hevy écrit peut-être déjà les siennes
+        // Celles reprises de Hevy y sont peut-être déjà
         let wanted = l.workouts.filter { $0.hevy == nil && $0.end > $0.start }.map { w in
             HealthWorkout(id: w.id, start: w.start, end: w.end, kcal: kcal(w, weightKg),
                           signature: "\(Int(w.start.timeIntervalSince1970))|\(Int(w.end.timeIntervalSince1970))|\(Int((kcal(w, 70) ?? 0).rounded()))")

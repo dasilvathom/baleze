@@ -5,7 +5,7 @@ struct BalanceCard: View {
     let pastRead: Bool
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
-    @EnvironmentObject private var hevy: HevyService
+    @EnvironmentObject private var gym: GymStore
     @State private var form: Form?
 
     private enum Form: Identifiable {
@@ -26,21 +26,18 @@ struct BalanceCard: View {
     /// Activité déjà faite aujourd'hui. nil tant que les pas du jour ne sont pas connus.
     private var today: DayExpense? {
         guard settings.stepsEnabled, case .ready(let n, _) = steps.state else { return nil }
-        return DayExpense(walkSteps: n - steps.sessionSteps, sessions: hevy.past(before: journal.date) == nil ? nil : hevy.today,
+        return DayExpense(walkSteps: n - steps.sessionSteps, sessions: gym.past(before: journal.date) == nil ? nil : gym.today,
                           weightKg: settings.weightKg, heightCm: settings.heightCm)
     }
 
-    /// Les séances Hevy arrivent : afficher une dépense sans elles la ferait sauter juste après.
-    private var waitingForHevy: Bool { hevy.connected && hevy.loading && !hevy.loaded }
-
     private var spent: Double? {
-        guard !waitingForHevy, let basal, let today else { return nil }
+        guard let basal, let today else { return nil }
         return DailyEnergy.day(basal: basal, today)
     }
 
     /// Dépense d'une journée habituelle, d'après l'activité des 30 derniers jours.
     private var usual: DailyEnergy? {
-        guard let a = Activity(before: journal.date, walk: steps.pastWalk, sessions: hevy.past(before: journal.date, days: Activity.days),
+        guard let a = Activity(before: journal.date, walk: steps.pastWalk, sessions: gym.past(before: journal.date, days: Activity.days),
                                weightKg: settings.weightKg, heightCm: settings.heightCm) else { return nil }
         return DailyEnergy(weightKg: settings.weightKg, heightCm: settings.heightCm, birthYear: settings.birthYear,
                            sex: settings.sex, today: journal.date, activity: a)
@@ -61,7 +58,7 @@ struct BalanceCard: View {
                 if journal.foods.isEmpty { Note("Ajoute un aliment pour voir ton déficit ou ton surplus.") }
             }
             // Sans aucune ligne à montrer, le bloc vide laisserait un trou
-            if settings.stepsEnabled || hevy.connected || !hevy.today.isEmpty {
+            if settings.stepsEnabled || !gym.library.workouts.isEmpty {
                 VStack(spacing: 7) {
                     if let spent, let today {
                         // Le reste après les pas et la séance, pour que les trois lignes fassent bien le total affiché
@@ -72,7 +69,7 @@ struct BalanceCard: View {
                 }
             }
             missing
-            if let usual, !waitingForHevy, pastRead {
+            if let usual, pastRead {
                 Note("Journée habituelle : \(usual.total.whole) kcal")
             }
         }
@@ -153,46 +150,30 @@ struct BalanceCard: View {
     }
 
     @ViewBuilder private var sessionRow: some View {
-        if hevy.connected || !hevy.today.isEmpty {
-            if !hevy.today.isEmpty {
-                let minutes = hevy.today.reduce(0) { $0 + $1.minutes }
-                let kcal = hevy.today.compactMap { $0.kcal(weightKg: settings.weightKg) }
-                row(Theme.gym, (hevy.today.count > 1 ? "\(hevy.today.count) séances" : "Séance") + (hevy.today.allSatisfy { !hevy.changes.native.contains($0.id) } ? " Hevy" : ""), "\(minutes) min",
-                    kcal.isEmpty ? nil : kcal.reduce(0, +))
-            }
-            if let error = hevy.error {
-                VStack(alignment: .leading, spacing: 4) {
-                    Note(error)
-                    retry
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else if hevy.today.isEmpty {
-                if hevy.loading {
-                    ProgressView().frame(maxWidth: .infinity)
-                } else {
-                    row(Theme.gym, "Séance Hevy", "pas de séance", nil)
-                }
-            }
+        let today = gym.today
+        if !today.isEmpty {
+            let kcal = today.compactMap { $0.kcal(weightKg: settings.weightKg) }
+            row(Theme.gym, today.count > 1 ? "\(today.count) séances" : "Séance", "\(today.reduce(0) { $0 + $1.minutes }) min", kcal.isEmpty ? nil : kcal.reduce(0, +))
+        } else if !gym.library.workouts.isEmpty {
+            row(Theme.gym, "Séance", "pas de séance", nil)
         }
     }
 
     private var retry: some View {
-        Button("Réessayer") { Task { await store.refresh(steps, hevy) } }.font(.callout.weight(.bold)).frame(minHeight: 44)
+        Button("Réessayer") { Task { await store.refresh(steps, gym) } }.font(.callout.weight(.bold)).frame(minHeight: 44)
     }
 
     /// Ce qu'il manque pour connaître la dépense du jour.
     @ViewBuilder private var missing: some View {
         if !settings.stepsEnabled {
             Note("Compte tes pas pour connaître ta dépense du jour et ton déficit.")
-            Button("Activer les pas") { Task { if await !store.activate(steps, hevy) { form = .activating } } }.buttonStyle(.wide)
+            Button("Activer les pas") { Task { if await !store.activate(steps, gym) { form = .activating } } }.buttonStyle(.wide)
         } else if basal == nil {
             Note(hasBody ? "Il manque ton sexe ou ton année de naissance pour calculer ta dépense." : "Il manque ton poids ou ta taille pour calculer ta dépense.")
             Button("Compléter mes mesures") { form = .completing }.buttonStyle(.wide)
-        } else if pastRead, !waitingForHevy {
+        } else if pastRead {
             if usual == nil {
                 Note("Aucun pas trouvé sur les \(Activity.days) derniers jours : la dépense d'une journée habituelle est inconnue.")
-            } else if hevy.past(before: journal.date) == nil {
-                Note("Séances non comptées : Hevy n'est pas connecté ou ne répond pas.")
             }
         }
     }

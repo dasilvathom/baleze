@@ -352,15 +352,13 @@ final class ClaudeTests: XCTestCase {
     }
 
     func testSauvegardeAutomatique() async throws {
-        library.deletedHevy = Set((0..<30).map { "h\($0)" })
         journal.setSteps(enabled: true)
         try await backUp()
         XCTAssertEqual(hub.writes, [RepoBackup.path])
         XCTAssertEqual(try Backup.read(hub.files[RepoBackup.path]!.0).bibliotheque, library)
         XCTAssertFalse(hub.text(RepoBackup.path).contains("cle-secrete"))
-        // Même contenu : aucun appel, même avec une autre date et un ensemble dans un autre ordre
+        // Même contenu : aucun appel, même avec une autre date
         hub.log = []
-        library.deletedHevy = Set(library.deletedHevy.shuffled())
         try await backUp(60)
         XCTAssertEqual(hub.log.count, 0)
         // Un changement part, et le dépôt garde l'ancienne
@@ -462,7 +460,7 @@ final class ClaudeTests: XCTestCase {
         var sent: [String: String] = [:], weight = 70.0
         func plan() -> HealthPlan { HealthPlan(library, sent: sent, kcal: { w, kg in Double(w.setCount(warmup: true)) * (kg ?? 0) }, weightKg: weight) }
         func done(_ p: HealthPlan) { p.delete.forEach { sent[$0] = nil }; p.save.forEach { sent[$0.id] = $0.signature } }
-        XCTAssertEqual(plan().save.map(\.id), ["w1"], "jamais celles de Hevy")
+        XCTAssertEqual(plan().save.map(\.id), ["w1"], "jamais celles reprises de Hevy")
         done(plan())
         XCTAssertEqual(plan(), HealthPlan(GymLibrary(), sent: [:], kcal: { _, _ in nil }, weightKg: nil), "pas de doublon")
         library.workouts[0].note = "Sans effet sur Santé"

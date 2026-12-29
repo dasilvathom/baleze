@@ -36,12 +36,12 @@ Le poids et la taille viennent de Santé, sauf si tu les corriges dans l'app. Sa
 
 C'est une estimation de la marche à plat, en plus de la dépense au repos. Elle ne compte ni la course, ni les côtes, et elle ne change pas les objectifs du jour.
 
-## Calories des séances Hevy
+## Calories des séances
 
-L'app lit chez Hevy tes séances du jour et celles des 30 derniers jours (les 7 derniers comptent dans les dépenses de « 7 jours », les 30 dans la dépense de base), avec une clé API. Il faut un compte Hevy Pro : crée la clé sur https://hevy.com/settings?developer, puis colle-la dans l'app, dans Réglages > Séances Hevy. La clé reste dans le trousseau de l'iPhone. Ne l'écris jamais dans le code : ce dépôt est public.
+Les séances viennent de l'onglet Séances : celles du jour, et celles des 30 derniers jours (les 7 derniers comptent dans les dépenses de « 7 jours », les 30 dans la dépense de base).
 
 - musculation = poids en kg × (1 × heures hors cardio + coût des séries) + 1 kcal par tonne soulevée, avec un plafond de 5 × poids × heures
-- coût d'une série, selon les muscles que Hevy indique pour l'exercice : 0,136 pour un grand mouvement des jambes ou du corps entier (squat, soulevé de terre, presse), 0,068 pour un développé ou un tirage, 0,045 pour un exercice d'isolation, 0,036 pour les abdominaux. À durée égale, plus de séries donnent donc plus de calories
+- coût d'une série, selon les muscles de l'exercice : 0,136 pour un grand mouvement des jambes ou du corps entier (squat, soulevé de terre, presse), 0,068 pour un développé ou un tirage, 0,045 pour un exercice d'isolation, 0,036 pour les abdominaux. À durée égale, plus de séries donnent donc plus de calories
 - tapis, course et marche = distance en km × poids × 0,5, ou × 1 au-dessus de 7,2 km/h (la pente n'est pas connue)
 - autre cardio (vélo, rameur, elliptique…) = (MET - 1) × poids × durée, et cette durée est retirée de celle de la musculation
 - sans aucun détail dans la séance : 2,5 × poids × heures
@@ -65,11 +65,9 @@ Dans Historique, « Bilan du mois » compare un mois au précédent (le mois en 
 
 En fin de séance, quand toutes les séries normales d'un exercice de la routine atteignent le haut de la fourchette, l'app propose la charge suivante. La routine ne change que si la proposition est acceptée. Réglages > Repos et séries permet de l'éteindre.
 
-Une séance notée dans Balèze et dans Hevy au même moment (plus de la moitié de la plus courte en commun) ne compte qu'une fois : celle de Balèze.
-
 Dans Réglages > Objectifs, deux objectifs se lient, repos et séance. Chaque matin, l'objectif de la paire suit les routines prévues ; terminer une séance fait passer la journée à l'objectif de séance. Sans paire, rien ne bouge.
 
-« Reprendre mes séances et routines » copie tout le compte Hevy avec la clé déjà enregistrée. On peut la refaire dans Réglages : rien n'est en double, et ce qui a été modifié ou supprimé dans Balèze reste tel quel. Si elle s'arrête en route, rien n'est enregistré. Balèze ne modifie jamais rien chez Hevy.
+Les séances et routines reprises de Hevy avant le retrait de ce lien (29 décembre 2026) sont conservées. Leurs identifiants (« hevy » dans les fichiers) servent encore au calcul des calories et aux images : ne pas les changer. L'app ne contacte plus Hevy et efface la clé d'une ancienne version.
 
 Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une fois dans « Dépensé » ; si elle est modifiée ou supprimée dans Balèze, « Dépensé » suit.
 
@@ -123,9 +121,9 @@ Ce sont des repères affichés à part : la moyenne des 30 jours n'entre pas dan
 
 - `MacroTracker/Core` : calculs, historique et lecture d'étiquette. Se teste avec `swift test`.
 - `MacroTracker/App` : écrans, enregistrement, pas. `Seances` contient l'onglet Séances.
-- `MacroTracker/Core/Gym` : séances, reprise de Hevy et calculs par muscle.
-- Essayer l'onglet Séances sans compte Hevy, dans le simulateur : arguments `-hevy-essai`, avec `-hevy-neuf` pour repartir de zéro `-hevy-panne` pour une reprise interrompue ou `-sans-internet`. Les données d'essai sont dans un fichier séparé.
-- Essayer le lien Claude sans GitHub : avec `-hevy-essai`, dépôt `essai/prive` et clé `essai`. `-github-claude` simule un changement de Claude, `-github-invalide` un fichier coupé, `-hevy-neuf -github-garde` une app neuve face à un dépôt déjà rempli.
+- `MacroTracker/Core/Gym` : séances et calculs par muscle.
+- Essayer l'onglet Séances dans le simulateur : arguments `-essai`, avec `-essai-neuf` pour repartir de zéro, `-essai-seances` ou `-seances-130` en plus pour des séances d'essai, ou `-sans-internet`. Les données d'essai sont dans des fichiers séparés.
+- Essayer le lien Claude sans GitHub : avec `-essai`, dépôt `essai/prive` et clé `essai`. `-github-claude` simule un changement de Claude, `-github-invalide` un fichier coupé, `-essai-neuf -github-garde` une app neuve face à un dépôt déjà rempli.
 - `UITests` : parcours dans le simulateur, à lancer sur le Mac.
 - À chaque version installée, mettre à jour la date de `MacroTracker/App/AppInfo.swift`. Le numéro de version ne change que sur demande.
 - `archives/kalo-1.6` : copie de l'app avant son changement de nom (Kalo 1.6), à ne pas modifier.
