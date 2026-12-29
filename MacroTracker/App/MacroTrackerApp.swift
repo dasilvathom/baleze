@@ -4,8 +4,8 @@ import SwiftUI
 struct MacroTrackerApp: App {
     @StateObject private var store = Store(file: Self.journalFile)
     @StateObject private var steps = StepsService()
-    @StateObject private var gym = GymStore(file: Self.gymFile)
-    @StateObject private var live = LiveStore(file: Self.liveFile)
+    @StateObject private var gym = Self.gymStore
+    @StateObject private var live = Self.liveStore
     @StateObject private var catalog = ExerciseCatalog()
     @StateObject private var claude = Self.makeClaude()
     @StateObject private var health = Self.makeHealth()
@@ -20,7 +20,11 @@ struct MacroTrackerApp: App {
         Secret.forgetHevy()
         // Dès le lancement, même en arrière-plan ou depuis une notification
         _ = Self.advice
+        if #available(iOS 17.0, *) { LiveButtonIntent.run = { await Self.liveStore.apply($0) } }
     }
+
+    private static let gymStore = GymStore(file: gymFile)
+    private static let liveStore = LiveStore(file: liveFile, gym: gymStore)
 
     private static let advice: AdviceStore = {
         #if DEBUG
@@ -102,7 +106,6 @@ struct MacroTrackerApp: App {
                     }
                 }
                 .onAppear {
-                    live.gym = gym
                     claude.use(gym, catalog, store, follow)
                     advice.use(claude.state.repo)
                 }

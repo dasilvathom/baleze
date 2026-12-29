@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -18,7 +19,7 @@ private enum Couleur {
 struct SeanceEnDirect: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LiveShare.self) { c in
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Boutons.exist ? 6 : 10) {
                 HStack(alignment: .top, spacing: 12) {
                     Serie(state: c.state)
                     Spacer(minLength: 8)
@@ -27,6 +28,7 @@ struct SeanceEnDirect: Widget {
                 if let start = c.state.restStart, let end = c.state.restEnd, !c.isOver {
                     ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() }).tint(Couleur.orange)
                 }
+                Boutons(state: c.state, isOver: c.isOver)
                 HStack {
                     Text(c.attributes.name)
                     Spacer()
@@ -35,14 +37,22 @@ struct SeanceEnDirect: Widget {
                 .font(.footnote.weight(.semibold)).foregroundStyle(Couleur.secondaire).lineLimit(1)
             }
             .foregroundStyle(.white)
-            .padding(16)
+            .padding(.horizontal, 16).padding(.vertical, Boutons.exist ? 12 : 16)
+            // La carte ne peut pas dépasser 160 points
+            .dynamicTypeSize(...(Boutons.exist ? .large : .accessibility5))
             .activityBackgroundTint(Couleur.fond)
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { c in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { Serie(state: c.state).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) { Repos(state: c.state, isOver: c.isOver, size: 30) }
-                DynamicIslandExpandedRegion(.bottom) { Text(c.state.progress).font(.footnote.weight(.semibold)).foregroundStyle(Couleur.secondaire) }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 6) {
+                        Boutons(state: c.state, isOver: c.isOver)
+                        Text(c.state.progress).font(.footnote.weight(.semibold)).foregroundStyle(Couleur.secondaire)
+                    }
+                    .dynamicTypeSize(...(Boutons.exist ? .large : .accessibility5))
+                }
             } compactLeading: {
                 Image(systemName: "dumbbell.fill").foregroundStyle(Couleur.orange)
             } compactTrailing: {
@@ -69,6 +79,40 @@ private struct Serie: View {
             Text(state.exercise).font(.headline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
             Text(state.set).font(.subheadline).foregroundStyle(Couleur.secondaire).lineLimit(1).minimumScaleFactor(0.8)
         }
+    }
+}
+
+/// Série faite, ou réglage du repos. À partir d'iOS 17.
+private struct Boutons: View {
+    let state: LiveShare.ContentState
+    let isOver: Bool
+
+    static var exist: Bool { if #available(iOS 17.0, *) { return true } else { return false } }
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            if let id = state.restID, state.restEnd != nil, !isOver {
+                HStack(spacing: 8) {
+                    bouton("−15", "15 secondes en moins", .shift(id, -15))
+                    bouton("+15", "15 secondes en plus", .shift(id, 15))
+                    bouton("Passer", "Passer le repos", .skip(id))
+                }
+            } else if let id = state.setID {
+                bouton("Série faite", "Série faite", .check(id), Couleur.orange, Couleur.fond)
+            } else if !state.set.isEmpty {
+                Text("Ouvre l'app pour noter cette série").font(.subheadline.weight(.semibold)).foregroundStyle(Couleur.secondaire).lineLimit(1).minimumScaleFactor(0.7).frame(height: 34)
+            }
+        }
+    }
+
+    @available(iOS 17.0, *)
+    private func bouton(_ titre: String, _ label: String, _ action: LiveAction, _ fond: Color = Couleur.creux, _ texte: Color = .white) -> some View {
+        Button(intent: LiveButtonIntent(action)) {
+            Text(titre).font(.subheadline.weight(.bold)).foregroundStyle(texte).lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                .background(fond, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain).accessibilityLabel(label)
     }
 }
 

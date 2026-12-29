@@ -480,6 +480,33 @@ extension LiveWorkout {
     }
 }
 
+// MARK: Écran verrouillé
+
+extension LiveWorkout {
+    /// Coche une série avec ce que l'écran de séance proposerait.
+    @discardableResult
+    mutating func check(_ setID: UUID, _ library: GymLibrary, now: Date = Date()) -> Bool {
+        guard let e = entries.first(where: { $0.sets.contains { $0.id == setID } }), let s = e.sets.first(where: { $0.id == setID }) else { return false }
+        return check(setID, tracking: library.exercise(e.exerciseID)?.tracking ?? .weightReps,
+                     previous: Self.previous(s, in: e.sets, last: library.lastTime(e.exerciseID, routineID: routineID)), now: now)
+    }
+
+    /// Série telle qu'elle serait notée. nil s'il manque une valeur : il faut alors ouvrir l'app.
+    func ready(_ setID: UUID, _ library: GymLibrary) -> LoggedSet? {
+        var l = self
+        return l.check(setID, library) ? l.entries.flatMap(\.sets).first { $0.id == setID } : nil
+    }
+
+    mutating func apply(_ action: LiveAction, _ library: GymLibrary, now: Date = Date()) {
+        clearRest(now: now)
+        switch action {
+        case .check(let id): check(id, library, now: now)
+        case .shift(let id, let seconds): if rest?.setID == id { moveRest(by: seconds, now: now) }
+        case .skip(let id): if rest?.setID == id { rest = nil }
+        }
+    }
+}
+
 // MARK: Fichier
 
 /// Séance en cours, dans un petit fichier à elle.

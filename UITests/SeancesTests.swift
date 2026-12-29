@@ -1069,6 +1069,57 @@ final class SeancesTests: XCTestCase {
         capture("24-deux-sauvegardes")
     }
 
+    private func lock() {
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+    }
+
+    /// Chaque bouton de l'écran verrouillé, touché pour de vrai.
+    func testBoutonsEcranVerrouille() {
+        takeOver()
+        app.buttons["Commencer"].tap()
+        wait(app.buttons["Cocher la série 1"])
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func card(_ text: String) -> XCUIElement { board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch }
+        // Un premier repos dans l'app, pour la question des notifications
+        app.buttons["Cocher la série 1"].tap()
+        refuseNotifications()
+        wait(app.buttons["Passer le repos"])
+        lock()
+        if board.buttons["Autoriser"].exists { board.buttons["Autoriser"].tap(); sleep(1) }
+        wait(board.buttons["Passer le repos"])
+        capture("20-verrouille-repos")
+        board.buttons["15 secondes en plus"].tap(); sleep(2)
+        board.buttons["15 secondes en moins"].tap(); sleep(2)
+        XCTAssertTrue(board.buttons["Passer le repos"].exists)
+        board.buttons["Passer le repos"].tap()
+        wait(board.buttons["Série faite"])
+        sleep(1)
+        capture("21-verrouille-serie")
+        XCTAssertTrue(card("Série 2 sur").exists)
+        board.buttons["Série faite"].tap()
+        wait(board.buttons["Passer le repos"])
+        XCTAssertTrue(card("Série 3 sur").waitForExistence(timeout: 5) || card("Série 1 sur").exists)
+        capture("22-verrouille-apres")
+        // L'app montre la même chose
+        app.activate()
+        wait(app.buttons["Décocher la série 2"])
+        XCTAssertTrue(app.buttons["Passer le repos"].exists)
+        app.buttons["Passer le repos"].tap()
+        // App fermée par iOS : le bouton la réveille, relit la séance et l'enregistre
+        lock()
+        wait(board.buttons["Série faite"])
+        app.terminate()
+        sleep(1)
+        if board.buttons["Série faite"].waitForExistence(timeout: 5) {
+            board.buttons["Série faite"].tap()
+            wait(board.buttons["Passer le repos"])
+            capture("23-verrouille-app-fermee")
+        } else { XCTFail("la carte a disparu avec l'app") }
+    }
+
     func testEcranVerrouille() {
         takeOver()
         app.buttons["Commencer"].tap()

@@ -277,6 +277,86 @@ final class LiveTests: XCTestCase {
         XCTAssertEqual(b.add(LoggedSet(seconds: 75), .duration), .time(75))
     }
 
+    // MARK: Boutons de l'écran verrouillé
+
+    func testSerieFaiteDepuisLEcranVerrouille() {
+        let l = library()
+        var live = LiveWorkout(routine: l.routines[0], library: l, now: t0), inApp = live
+        let first = live.entries[0].sets[0].id, second = live.entries[0].sets[1].id
+        XCTAssertEqual(live.ready(first, l)?.reps, 10)
+        XCTAssertEqual(live.doneCount, 0, "regarder ne coche rien")
+        live.apply(.check(first), l, now: at(1))
+        // Même résultat que la coche de l'app
+        let e = inApp.entries[0]
+        inApp.check(first, tracking: .weightReps, previous: LiveWorkout.previous(e.sets[0], in: e.sets, last: l.lastTime("a", routineID: "r")), now: at(1))
+        XCTAssertEqual(live, inApp)
+        XCTAssertEqual(live.rest, Rest(setID: first, start: at(1), end: at(3)))
+        // Double appui, ou carte en retard : la série suivante n'est pas touchée, et le repos continue
+        live.apply(.check(first), l, now: at(1.1))
+        XCTAssertEqual(live, inApp)
+        // Repos fini pendant que l'app dormait
+        live.apply(.check(second), l, now: at(4))
+        XCTAssertEqual(live.done, [first, second])
+        XCTAssertEqual(live.rest?.end, at(6))
+        live.apply(.check(UUID()), l, now: at(4))
+        XCTAssertEqual(live.doneCount, 2, "série retirée entre-temps")
+    }
+
+    func testSerieSansValeur() {
+        var l = library()
+        l.exercises.append(Exercise(id: "d", name: "Planche", muscle: .abdominals, tracking: .duration))
+        var live = LiveWorkout(now: t0)
+        live.add(ExerciseEntry(exerciseID: "d", sets: [LoggedSet(), LoggedSet(seconds: 45)]))
+        live.add(ExerciseEntry(exerciseID: "c", sets: [LoggedSet(weightKg: 10)]))
+        let ids = live.entries.flatMap(\.sets).map(\.id), before = live
+        XCTAssertNil(live.ready(ids[0], l))
+        XCTAssertEqual(live.ready(ids[1], l)?.seconds, 45)
+        XCTAssertNil(live.ready(ids[2], l), "reps inconnues")
+        live.apply(.check(ids[0]), l, now: at(1))
+        XCTAssertEqual(live, before, "rien n'est inventé")
+    }
+
+    func testReposDepuisLEcranVerrouille() {
+        let l = library()
+        var live = LiveWorkout(routine: l.routines[0], library: l, now: t0)
+        let id = live.entries[0].sets[0].id
+        live.apply(.check(id), l, now: at(0))
+        live.apply(.shift(id, 15), l, now: at(1))
+        XCTAssertEqual(live.rest?.end, at(2.25))
+        live.apply(.shift(id, -15), l, now: at(1))
+        XCTAssertEqual(live.rest?.end, at(2))
+        // D'un autre repos
+        live.apply(.skip(UUID()), l, now: at(1)); live.apply(.shift(UUID(), 15), l, now: at(1))
+        XCTAssertEqual(live.rest?.end, at(2))
+        // Moins de 15 secondes : fini, jamais négatif
+        var short = live
+        short.apply(.shift(id, -15), l, now: at(1.9))
+        XCTAssertNil(short.rest)
+        // Déjà fini : +15 ne le relance pas
+        short = live
+        short.apply(.shift(id, 15), l, now: at(2.1))
+        XCTAssertNil(short.rest)
+        live.apply(.skip(id), l, now: at(1))
+        XCTAssertNil(live.rest)
+        XCTAssertEqual(live.doneCount, 1)
+    }
+
+    func testDerniereSerieEtSuperset() {
+        let l = library()
+        var live = LiveWorkout(routine: l.routines[0], library: l, now: t0)
+        for s in live.entries[0].sets { live.apply(.check(s.id), l, now: at(1)) }
+        let b = live.entries[1].sets, c = live.entries[2].sets
+        XCTAssertEqual(live.shown?.exerciseID, "b")
+        live.apply(.check(b[0].id), l, now: at(5))
+        XCTAssertEqual(live.shown?.exerciseID, "c", "le superset s'enchaîne")
+        XCTAssertNil(live.rest)
+        live.apply(.check(c[0].id), l, now: at(6))
+        XCTAssertEqual(live.rest?.setID, c[0].id)
+        for s in [b[1], c[1]] { live.apply(.check(s.id), l, now: at(9)) }
+        XCTAssertEqual(live.doneCount, live.setCount)
+        XCTAssertNil(live.rest, "pas de repos après la dernière")
+    }
+
     // MARK: Objectifs liés
 
     private func journal(_ today: String = "2026-12-29") -> Journal {

@@ -6,6 +6,9 @@ import Foundation
 enum LockScreen {
     private static var last: Task<Void, Never>?
 
+    /// Attend que la dernière mise à jour demandée soit faite.
+    static func settle() async { await last?.value }
+
     static func show(_ live: LiveWorkout?, _ gym: GymStore?) {
         guard #available(iOS 16.1, *) else { return }
         let before = last, content = live.map { (LiveShare(name: $0.name, start: $0.start), state($0, gym)) }
@@ -29,12 +32,15 @@ enum LockScreen {
     @available(iOS 16.1, *)
     private static func state(_ l: LiveWorkout, _ gym: GymStore?) -> LiveShare.ContentState {
         let e = l.shown, x = e.flatMap { gym?.exercises[$0.exerciseID] }
-        var set = ""
+        var set = "", setID: UUID?
         if let e, let i = e.sets.firstIndex(where: { !l.done.contains($0.id) }) {
-            let values = GymText.one(e.sets[i], x?.tracking ?? .weightReps)
-            set = "Série \(i + 1) sur \(e.sets.count)" + (values.isEmpty ? "" : " · \(values)")
+            // Ce que le bouton noterait, sinon ce qui est prévu
+            let ready = gym.flatMap { l.ready(e.sets[i].id, $0.library) }
+            if ready != nil { setID = e.sets[i].id }
+            let values = GymText.one(ready ?? e.sets[i], x?.tracking ?? .weightReps)
+            set = "Série \(i + 1) sur \(e.sets.count)" + (values == "–" ? "" : " · \(values)")
         }
         let rest = l.rest.flatMap { $0.end > Date() && $0.end > $0.start ? $0 : nil }
-        return .init(exercise: x?.name ?? l.name, set: set, progress: "\(l.doneCount) série\(l.doneCount > 1 ? "s" : "") sur \(l.setCount)", restStart: rest?.start, restEnd: rest?.end)
+        return .init(exercise: x?.name ?? l.name, set: set, progress: "\(l.doneCount) série\(l.doneCount > 1 ? "s" : "") sur \(l.setCount)", restStart: rest?.start, restEnd: rest?.end, setID: setID, restID: rest?.setID)
     }
 }

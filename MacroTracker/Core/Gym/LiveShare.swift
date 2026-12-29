@@ -1,6 +1,13 @@
+import Foundation
+
+/// Bouton de l'écran verrouillé. Chacun porte la série qu'il montrait : une carte en retard ou un double appui n'agit jamais sur une autre.
+enum LiveAction: Equatable {
+    case check(UUID), shift(UUID, Double), skip(UUID)
+}
+
 #if os(iOS)
 import ActivityKit
-import Foundation
+import AppIntents
 
 /// Séance montrée sur l'écran verrouillé. Partagé entre l'app et son extension.
 @available(iOS 16.1, *)
@@ -12,9 +19,42 @@ struct LiveShare: ActivityAttributes {
         var progress: String
         var restStart: Date?
         var restEnd: Date?
+        /// Série à faire, si elle peut être cochée sans ouvrir l'app.
+        var setID: UUID?
+        /// Série qui a lancé le repos.
+        var restID: UUID?
     }
 
     var name: String
     var start: Date
+}
+
+/// Lancé par iOS dans l'app, réveillée au besoin sans s'ouvrir.
+@available(iOS 17.0, *)
+struct LiveButtonIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Séance en cours"
+    static let isDiscoverable = false
+    /// Donné par l'app à son lancement. Vide dans l'extension, qui ne fait qu'afficher le bouton.
+    @MainActor static var run: ((LiveAction) async -> Void)?
+
+    @Parameter(title: "Série") var set: String
+    /// Secondes en plus ou en moins. 0 : passer le repos. Vide : série faite.
+    @Parameter(title: "Repos") var seconds: Double?
+
+    init() {}
+
+    init(_ action: LiveAction) {
+        switch action {
+        case .check(let id): set = id.uuidString; seconds = nil
+        case .shift(let id, let s): set = id.uuidString; seconds = s
+        case .skip(let id): set = id.uuidString; seconds = 0
+        }
+    }
+
+    func perform() async throws -> some IntentResult {
+        guard let id = UUID(uuidString: set) else { return .result() }
+        await Self.run?(seconds.map { $0 == 0 ? .skip(id) : .shift(id, $0) } ?? .check(id))
+        return .result()
+    }
 }
 #endif

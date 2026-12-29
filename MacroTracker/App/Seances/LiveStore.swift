@@ -10,14 +10,15 @@ final class LiveStore: ObservableObject {
     @Published var isShown = false
     @Published private(set) var saveFailed = false
     /// Donne les noms des exercices.
-    weak var gym: GymStore? { didSet { if live != nil { LockScreen.show(live, gym) } } }
+    private let gym: GymStore
 
     private let file: LiveFile
     private var isOpen = false
     private var ringing: Task<Void, Never>?
 
-    init(file: LiveFile = .standard) {
+    init(file: LiveFile = .standard, gym: GymStore) {
         self.file = file
+        self.gym = gym
         RestAlert.current = { [weak self] in self?.live?.rest }
         open()
     }
@@ -49,6 +50,17 @@ final class LiveStore: ObservableObject {
         if l != live { set(l) }
     }
 
+    /// Bouton de l'écran verrouillé. iOS a pu relancer l'app juste pour ça : tout est relu avant, et enregistré avant de rendre la main.
+    func apply(_ action: LiveAction) async {
+        gym.open()
+        open()
+        // Rien n'est changé si un des deux fichiers n'a pas pu être lu
+        guard isOpen, gym.isOpen else { return }
+        change { $0.apply(action, gym.library) }
+        await RestAlert.settle()
+        await LockScreen.settle()
+    }
+
     /// Séance enregistrée ou abandonnée.
     func close() {
         set(nil)
@@ -64,8 +76,8 @@ final class LiveStore: ObservableObject {
         } catch { saveFailed = true }
         LockScreen.show(new, gym)
         guard new?.rest != old else { return }
-        let settings = gym?.library.settings ?? GymSettings()
-        RestAlert.schedule(new?.rest, next: new?.shown.flatMap { gym?.exercises[$0.exerciseID]?.name }, settings)
+        let settings = gym.library.settings
+        RestAlert.schedule(new?.rest, next: new?.shown.flatMap { gym.exercises[$0.exerciseID]?.name }, settings)
         wait()
     }
 
@@ -80,7 +92,7 @@ final class LiveStore: ObservableObject {
             guard UIApplication.shared.applicationState == .active else { return }
             let onTime = Date().timeIntervalSince(rest.end) < 2
             change { $0.clearRest(now: max(Date(), rest.end)) }
-            if onTime { RestAlert.ring(gym?.library.settings ?? GymSettings()) }
+            if onTime { RestAlert.ring(gym.library.settings) }
         }
     }
 }
@@ -89,13 +101,17 @@ final class LiveStore: ObservableObject {
 enum RestAlert {
     private static let id = "repos"
     private static let silence = "silence.wav"
+    @MainActor private static var last: Task<Void, Never>?
+
+    /// Attend que la dernière notification demandée soit prévue.
+    @MainActor static func settle() async { await last?.value }
 
     static func ring(_ s: GymSettings) {
         if s.sound { AudioServicesPlaySystemSound(1007) }
         if s.vibration { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
     }
 
-    static func schedule(_ rest: Rest?, next: String?, _ s: GymSettings) {
+    @MainActor static func schedule(_ rest: Rest?, next: String?, _ s: GymSettings) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [id])
         center.removeDeliveredNotifications(withIdentifiers: [id])
@@ -104,7 +120,9 @@ enum RestAlert {
         content.title = "Repos terminé"
         content.body = next.map { "Série suivante : \($0)" } ?? ""
         if s.sound { content.sound = .default } else if s.vibration, makeSilence() { content.sound = UNNotificationSound(named: UNNotificationSoundName(silence)) }
-        Task { @MainActor in
+        last = Task { @MainActor in
+            // Depuis l'écran verrouillé, iOS ne peut pas poser la question
+            if UIApplication.shared.applicationState != .active, await center.notificationSettings().authorizationStatus == .notDetermined { return }
             // La question n'est posée qu'au premier repos. Refusée, le minuteur marche quand même
             guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
             // Le repos a pu être passé ou changé pendant la question
