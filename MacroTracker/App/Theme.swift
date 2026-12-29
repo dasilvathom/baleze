@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Couleurs de Kalo, en clair et en sombre.
+/// Couleurs de Balèze, en clair et en sombre.
 /// Une couleur par valeur suivie. Le vert et le rouge sont réservés aux bonnes et aux mauvaises nouvelles.
 enum Theme {
     static let background = Color(light: 0xECEFF5, dark: 0x0B1024)

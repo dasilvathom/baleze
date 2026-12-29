@@ -1,4 +1,4 @@
-# Kalo, l'app iPhone
+# Balèze, l'app iPhone
 
 Elle reprend l'[appli web](https://github.com/dasilvathom/macro-tracker) : journal du jour, raccourcis, objectifs par type de jour, moyennes sur 7 jours. Elle lit en plus les étiquettes avec la reconnaissance de texte d'Apple, puis Apple Intelligence si la lecture n'est pas sûre (iOS 27), et compte les pas du jour. Tout reste sur l'iPhone.
 
@@ -88,3 +88,4 @@ Ce sont des repères affichés à part : la moyenne des 30 jours n'entre pas dan
 - `MacroTracker/App` : écrans, enregistrement, pas.
 - `UITests` : parcours dans le simulateur, à lancer sur le Mac.
 - À chaque version installée, mettre à jour la date de `MacroTracker/App/AppInfo.swift`. Le numéro de version ne change que sur demande.
+- `archives/kalo-1.6` : copie de l'app avant son changement de nom (Kalo 1.6), à ne pas modifier.
