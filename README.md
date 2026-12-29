@@ -58,6 +58,10 @@ L'onglet Séances a trois parties :
 
 « Commencer » lance une routine, « Séance libre » une séance vide, « Refaire cette séance » une séance passée. La séance en cours est écrite à chaque changement dans son propre fichier et revient telle quelle si l'app est fermée. Le repos suit l'heure de fin, avec une notification quand l'app n'est pas à l'écran.
 
+Dans Historique, « Bilan du mois » compare un mois au précédent (le mois en cours, jusqu'au même jour) et « Graphiques » montre séances, durée, volume, séries et silhouette par semaine ou par mois. La fiche d'un exercice a sa courbe et ses records.
+
+En fin de séance, quand toutes les séries normales d'un exercice de la routine atteignent le haut de la fourchette, l'app propose la charge suivante. La routine ne change que si la proposition est acceptée. Réglages > Repos et séries permet de l'éteindre.
+
 Une séance notée dans Balèze et dans Hevy au même moment (plus de la moitié de la plus courte en commun) ne compte qu'une fois : celle de Balèze.
 
 Dans Réglages > Objectifs, deux objectifs se lient, repos et séance. Chaque matin, l'objectif de la paire suit les routines prévues ; terminer une séance fait passer la journée à l'objectif de séance. Sans paire, rien ne bouge.
