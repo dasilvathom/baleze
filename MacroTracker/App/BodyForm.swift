@@ -51,7 +51,7 @@ struct BodyForm: View {
                         .background(Theme.hero, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                         .accessibilityElement(children: .combine)
                     }
-                    Note("Ces mesures restent sur ton iPhone. Elles servent à estimer tes calories dépensées."
+                    Note("Ces mesures servent à estimer tes calories dépensées."
                         + (steps.body != BodyMeasures() ? " Une valeur que tu changes ici n'est plus mise à jour par Santé." : ""))
                         .padding(.horizontal, 4)
                     if steps.body != BodyMeasures() {

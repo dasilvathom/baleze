@@ -1,6 +1,6 @@
 # Balèze, l'app iPhone
 
-Elle reprend l'[appli web](https://github.com/dasilvathom/macro-tracker) : journal du jour, raccourcis, objectifs par type de jour, moyennes sur 7 jours. Elle lit en plus les étiquettes avec la reconnaissance de texte d'Apple, puis Apple Intelligence si la lecture n'est pas sûre (iOS 27), et compte les pas du jour. Tout reste sur l'iPhone.
+Elle reprend l'[appli web](https://github.com/dasilvathom/macro-tracker) : journal du jour, raccourcis, objectifs par type de jour, moyennes sur 7 jours. Elle lit en plus les étiquettes avec la reconnaissance de texte d'Apple, puis Apple Intelligence si la lecture n'est pas sûre (iOS 27), et compte les pas du jour. Les données sont sur l'iPhone. Elles ne vont ailleurs que si le lien Claude est branché : dans ton dépôt GitHub privé.
 
 ## Installer l'app
 
@@ -82,7 +82,7 @@ Les exercices, consignes et images viennent de [RepDB](https://repdb.co) (Exerci
 
 ## Dépense calorique (TDEE)
 
-C'est la dépense totale d'une journée habituelle. L'app te demande ton sexe et ton année de naissance, qui restent sur l'iPhone.
+C'est la dépense totale d'une journée habituelle. L'app te demande ton sexe et ton année de naissance.
 
 - métabolisme de base (Mifflin-St Jeor) = 10 × poids en kg + 6,25 × taille en cm - 5 × âge, puis + 5 pour un homme ou - 161 pour une femme
 - niveau d'activité = 1,4 (travail assis) + calories moyennes par jour des pas et des séances sur 30 jours / métabolisme de base
