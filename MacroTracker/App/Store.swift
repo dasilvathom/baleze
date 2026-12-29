@@ -41,6 +41,16 @@ final class Store: ObservableObject {
         save()
     }
 
+    /// Journal venu d'une sauvegarde. Faux s'il n'a pas pu être enregistré : l'ancien reste.
+    func replace(_ new: Journal) -> Bool {
+        let old = journal
+        journal = new
+        journal.rollOver(to: DateKey.from(Date()))
+        save()
+        if saveFailed { journal = old }
+        return !saveFailed
+    }
+
     /// Met à jour les pas, le poids et la taille, puis les séances Hevy.
     func refresh(_ steps: StepsService, _ hevy: HevyService) async {
         let known = hevy.today

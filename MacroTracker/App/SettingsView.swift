@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Pages ouvertes depuis les Réglages.
-enum SettingsPage: Hashable { case targets, presets, gym }
+enum SettingsPage: Hashable { case targets, presets, gym, claude, backup }
 
 struct SettingsView: View {
     @Binding var path: [SettingsPage]
@@ -9,6 +9,8 @@ struct SettingsView: View {
     @EnvironmentObject private var steps: StepsService
     @EnvironmentObject private var hevy: HevyService
     @EnvironmentObject private var gym: GymStore
+    @EnvironmentObject private var claude: ClaudeStore
+    @EnvironmentObject private var health: HealthExport
     @State private var confirmClear = false
     @State private var form: BodyFormKind?
     @State private var hevyKey = ""
@@ -28,6 +30,7 @@ struct SettingsView: View {
                     phase
                     pages
                     sources
+                    data
                     journal
                     Text("App iPhone, version \(AppInfo.version) · \(AppInfo.build)")
                         .font(.footnote).foregroundStyle(Theme.secondary).frame(maxWidth: .infinity)
@@ -44,6 +47,8 @@ struct SettingsView: View {
                 case .targets: TargetsView()
                 case .presets: PresetsView()
                 case .gym: GymSettingsView()
+                case .claude: ClaudeLinkView()
+                case .backup: BackupView()
                 }
             }
         }
@@ -149,6 +154,20 @@ struct SettingsView: View {
                 .buttonStyle(.wide)
                 .disabled(hevy.loading || hevyKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if let error = hevy.error { Text(error).font(.subheadline).foregroundStyle(Theme.bad) }
+            }
+        }
+    }
+
+    // MARK: Données
+
+    private var data: some View {
+        Card(spacing: 6) {
+            page("Lien Claude", claude.summary) { path = [.claude] }
+            page("Sauvegarde", "Exporter ou restaurer") { path = [.backup] }
+            if HealthExport.isAvailable {
+                Toggle(isOn: Binding(get: { health.isOn }, set: { on in Task { await health.turn(on, gym, weightKg: settings.weightKg) } })) { line("Séances dans Santé") }
+                    .tint(Theme.switchOn).frame(minHeight: 48)
+                if let e = health.error { Text(e).font(.subheadline).foregroundStyle(Theme.bad) }
             }
         }
     }

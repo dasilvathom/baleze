@@ -8,6 +8,8 @@ struct MacroTrackerApp: App {
     @StateObject private var gym = GymStore(file: Self.gymFile)
     @StateObject private var live = LiveStore(file: Self.liveFile)
     @StateObject private var catalog = ExerciseCatalog()
+    @StateObject private var claude = Self.makeClaude()
+    @StateObject private var health = Self.makeHealth()
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -37,6 +39,23 @@ struct MacroTrackerApp: App {
         return .standard
     }
 
+    private static func makeClaude() -> ClaudeStore {
+        #if DEBUG
+        if DemoHevy.isOn { return ClaudeStore(file: DemoGitHub.state, secret: DemoGitHub.secret) }
+        #endif
+        return ClaudeStore()
+    }
+
+    private static func makeHealth() -> HealthExport {
+        #if DEBUG
+        if DemoHevy.isOn { return HealthExport(file: DemoHevy.health) }
+        #endif
+        return HealthExport()
+    }
+
+    /// Envoie ailleurs ce qui a changé : dépôt de Claude et Santé, si Bob les a activés.
+    private func sendHealth() { Task { await health.sync(gym, weightKg: store.journal.settings.weightKg) } }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -46,6 +65,8 @@ struct MacroTrackerApp: App {
                 .environmentObject(gym)
                 .environmentObject(live)
                 .environmentObject(catalog)
+                .environmentObject(claude)
+                .environmentObject(health)
                 .environment(\.locale, Locale(identifier: "fr_FR"))
                 .tint(Theme.ink)
                 .foregroundStyle(Theme.ink)
@@ -55,10 +76,20 @@ struct MacroTrackerApp: App {
                         if Task.isCancelled { return }
                         await store.refreshLive(steps, hevy)
                         if gym.isOpen { store.follow(gym.library) }
+                        // Rattrape un envoi qui n'a pas pu se faire
+                        if claude.error != nil { await claude.sync() }
+                        if health.error != nil { sendHealth() }
                     }
                 }
-                .onAppear { live.gym = gym }
+                .onAppear {
+                    live.gym = gym
+                    claude.use(gym, catalog)
+                }
                 .onReceive(gym.$library) { if gym.isOpen { store.follow($0) } }
+                .onReceive(gym.$library.dropFirst().debounce(for: .seconds(1), scheduler: DispatchQueue.main)) { _ in
+                    claude.syncSoon()
+                    sendHealth()
+                }
                 // Table de noms plus récente que celle des exercices déjà enregistrés
                 .task { gym.update { $0.apply(catalog.french) } }
                 // Une séance modifiée ou supprimée dans Balèze change aussi les calories dépensées
@@ -80,6 +111,11 @@ struct MacroTrackerApp: App {
             store.refreshDay()
             if gym.isOpen { store.follow(gym.library) }
             Task { await store.refresh(steps, hevy) }
+            Task {
+                claude.use(gym, catalog)
+                await claude.sync()
+            }
+            sendHealth()
         }
     }
 }

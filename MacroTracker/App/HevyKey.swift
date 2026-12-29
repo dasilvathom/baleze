@@ -1,15 +1,14 @@
 import Foundation
 import Security
 
-/// Clé API Hevy, gardée dans le trousseau de cet iPhone. Elle n'est jamais écrite dans le journal ni dans le code.
-enum HevyKey {
-    private static let query: [CFString: Any] = [
-        kSecClass: kSecClassGenericPassword,
-        kSecAttrService: "Hevy",
-        kSecAttrAccount: "cle-api",
-    ]
+/// Une clé, gardée dans le trousseau de cet iPhone et nulle part ailleurs.
+struct Secret {
+    let service: String
+    let account: String
 
-    static func read() -> String? {
+    private var query: [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account] }
+
+    func read() -> String? {
         var q = query
         q[kSecReturnData] = true
         var result: CFTypeRef?
@@ -17,7 +16,7 @@ enum HevyKey {
         return String(data: data, encoding: .utf8)
     }
 
-    static func save(_ key: String) -> Bool {
+    func save(_ key: String) -> Bool {
         delete()
         var q = query
         q[kSecValueData] = Data(key.utf8)
@@ -25,7 +24,13 @@ enum HevyKey {
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
-    static func delete() {
-        SecItemDelete(query as CFDictionary)
-    }
+    func delete() { SecItemDelete(query as CFDictionary) }
+}
+
+/// Clé API Hevy.
+enum HevyKey {
+    private static let item = Secret(service: "Hevy", account: "cle-api")
+    static func read() -> String? { item.read() }
+    static func save(_ key: String) -> Bool { item.save(key) }
+    static func delete() { item.delete() }
 }

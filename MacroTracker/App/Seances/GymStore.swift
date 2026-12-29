@@ -80,6 +80,16 @@ final class GymStore: ObservableObject {
         return flush()
     }
 
+    /// Bibliothèque venue d'une sauvegarde. Faux si elle n'a pas pu être enregistrée : l'ancienne reste.
+    func replace(_ new: GymLibrary) -> Bool {
+        guard isOpen, importing == nil else { return false }
+        saving?.cancel()
+        guard (try? file.save(new)) != nil else { return false }
+        dirty = false
+        show(new)
+        return true
+    }
+
     /// Meilleures valeurs d'avant la séance en cours.
     func best(_ exerciseID: String) -> ExerciseBest {
         if let b = bests[exerciseID] { return b }

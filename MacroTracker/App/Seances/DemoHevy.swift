@@ -13,6 +13,7 @@ enum DemoHevy {
     static let file = GymFile(url: URL.applicationSupportDirectory.appendingPathComponent("seances-essai.json"))
     static let live = LiveFile(url: URL.applicationSupportDirectory.appendingPathComponent("seance-essai-en-cours.json"))
     static let journal = URL.applicationSupportDirectory.appendingPathComponent("journal-essai.json")
+    static let health = URL.applicationSupportDirectory.appendingPathComponent("sante-essai.json")
     static let isOn = arguments.contains("-hevy-essai")
 
     static func install() {
@@ -22,7 +23,8 @@ enum DemoHevy {
         }
         _ = HevyKey.save(key)
         HevyClient.network = { try answer($0) }
-        if arguments.contains("-hevy-neuf") { for url in [file.url, live.url, journal] { try? FileManager.default.removeItem(at: url) } }
+        DemoGitHub.install(arguments)
+        if arguments.contains("-hevy-neuf") { for url in [file.url, live.url, journal, health] { try? FileManager.default.removeItem(at: url) } }
     }
 
     /// Identifiant Hevy, nom français, nom anglais, muscle, autres muscles, matériel, type.

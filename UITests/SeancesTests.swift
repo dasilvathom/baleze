@@ -545,4 +545,125 @@ final class SeancesTests: XCTestCase {
         setting.switches.firstMatch.tap()
         XCTAssertEqual(setting.value as? String, "0")
     }
+
+    // MARK: Lien Claude et sauvegarde
+
+    private func openLink() {
+        app.buttons["Réglages"].tap()
+        reveal(app.buttons["Lien Claude"])
+        app.buttons["Lien Claude"].tap()
+        wait(app.navigationBars["Lien Claude"])
+    }
+
+    private func relaunch(_ more: [String] = []) {
+        app.terminate()
+        app.launchArguments = base + more
+        app.launch()
+        wait(app.buttons["Séances"])
+    }
+
+    func testLienClaude() {
+        takeOver()
+        openLink()
+        capture("01-lien-claude")
+        let repo = app.textFields["Dépôt GitHub privé"], key = app.secureTextFields["Clé GitHub"]
+        repo.tap(); repo.typeText("essai/public")
+        key.tap(); key.typeText("essai\n")
+        app.buttons["Connecter"].tap()
+        wait(text("Ce dépôt est public"))
+        capture("02-depot-public-refuse")
+        repo.tap()
+        repo.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "essai/prive\n")
+        app.buttons["Connecter"].tap()
+        wait(app.staticTexts["Connecté"])
+        capture("03-connecte")
+
+        // Claude change une routine : elle arrive à l'ouverture
+        relaunch(["-github-claude"])
+        app.buttons["Séances"].tap()
+        wait(text("par Claude"))
+        capture("04-routine-de-claude")
+
+        // Changée sur l'iPhone sans internet, puis par Claude
+        relaunch(["-sans-internet"])
+        app.buttons["Séances"].tap()
+        reveal(button("Haut du corps par Claude, "))
+        button("Haut du corps par Claude, ").tap()
+        app.buttons["Modifier la routine"].tap()
+        app.buttons["Renommer"].tap()
+        let name = app.textFields["Nom"]
+        wait(name)
+        name.tap(); name.typeText(" bis")
+        app.buttons["Enregistrer"].tap()
+        sleep(1)
+        relaunch(["-github-claude"])
+        wait(app.alerts["Routines modifiées des deux côtés"])
+        capture("05-conflit")
+        app.alerts.buttons["Garder celles de l'iPhone"].tap()
+        app.buttons["Séances"].tap()
+        wait(text("bis"))
+
+        relaunch(["-github-invalide"])
+        openLink()
+        wait(text("routines.json n'est pas lisible"))
+        capture("06-fichier-refuse")
+        app.swipeUp()
+        reveal(app.buttons["Débrancher"])
+        app.buttons["Débrancher"].tap()
+        wait(app.buttons["Connecter"])
+        wait(app.staticTexts["Routines d'avant"])
+        capture("07-debranche")
+        back()
+        app.buttons["Séances"].tap()
+        wait(text("bis"))
+    }
+
+    func testSauvegarde() {
+        takeOver()
+        app.buttons["Réglages"].tap()
+        reveal(app.buttons["Sauvegarde"])
+        capture("08-reglages")
+        app.buttons["Sauvegarde"].tap()
+        wait(app.buttons["Exporter"])
+        capture("09-sauvegarde")
+        app.buttons["Exporter"].tap()
+        let save = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Enregistrer dans Fichiers'")).firstMatch
+        wait(save, 15)
+        capture("10-partage")
+        save.tap()
+        let done = app.buttons["Enregistrer"].firstMatch
+        wait(done, 15)
+        done.tap()
+        if app.buttons["Remplacer"].firstMatch.waitForExistence(timeout: 3) { app.buttons["Remplacer"].firstMatch.tap() }
+        wait(app.buttons["Restaurer un fichier"], 10)
+
+        // Une séance supprimée revient avec la sauvegarde
+        back()
+        app.buttons["Séances"].tap()
+        app.buttons["Historique"].tap()
+        button("Haut du corps").tap()
+        app.buttons["Modifier la séance"].tap()
+        app.buttons["Supprimer"].tap()
+        wait(text("Elle ne comptera plus"))
+        app.buttons["Supprimer"].firstMatch.tap()
+        wait(app.buttons["Toutes mes séances (33)"])
+        app.buttons["Réglages"].tap()
+        reveal(app.buttons["Sauvegarde"])
+        app.buttons["Sauvegarde"].tap()
+        app.buttons["Restaurer un fichier"].tap()
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Baleze-'")).firstMatch
+        wait(file, 15)
+        file.tap()
+        if app.buttons["Ouvrir"].waitForExistence(timeout: 2) { app.buttons["Ouvrir"].tap() }
+        wait(app.alerts["Tout remplacer ?"], 10)
+        XCTAssertTrue(text("34 séances").exists)
+        capture("11-restaurer")
+        app.alerts.buttons["Remplacer"].tap()
+        wait(app.staticTexts["Sauvegarde restaurée."])
+        wait(app.buttons["Annuler la dernière restauration"])
+        capture("12-restauree")
+        back()
+        app.buttons["Séances"].tap()
+        wait(app.buttons["Toutes mes séances (34)"])
+    }
 }

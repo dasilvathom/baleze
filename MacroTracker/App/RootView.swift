@@ -22,6 +22,7 @@ struct RootView: View {
         }
     }
 
+    @EnvironmentObject private var claude: ClaudeStore
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepsService
     @EnvironmentObject private var hevy: HevyService
@@ -54,6 +55,11 @@ struct RootView: View {
         .background(Theme.background.ignoresSafeArea())
         .sheet(isPresented: $adding, onDismiss: { draft.clearLabel() }) { AddFoodView(draft: draft) }
         .fullScreenCover(isPresented: $live.isShown) { LiveView() }
+        .alert("Routines modifiées des deux côtés", isPresented: $claude.asksConflict) {
+            Button("Garder celles de l'iPhone") { Task { await claude.sync(.mine) } }
+            Button("Prendre celles de Claude") { Task { await claude.sync(.theirs) } }
+            Button("Plus tard", role: .cancel) {}
+        } message: { Text(claude.state.conflicts.joined(separator: ", ")) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .task(id: PastSteps(store.journal, hevy)) {
