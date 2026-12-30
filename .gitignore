@@ -4,5 +4,5 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 .DS_Store
-# Traductions et table des exercices : données privées, voir le README
+# Traductions et table des exercices : données privées, voir docs/fonctionnement.md
 MacroTracker/Prive/

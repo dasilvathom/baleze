@@ -100,7 +100,7 @@ struct RepDBExercise: Codable, Equatable, Identifiable {
     }
 }
 
-/// Traductions et correspondances faites pour Balèze. Fichier privé, hors du dépôt : voir le README.
+/// Traductions et correspondances faites pour Balèze. Fichier privé, hors du dépôt : voir docs/fonctionnement.md.
 struct RepDBFrench: Codable, Equatable {
     /// Augmente à chaque nouvelle version du fichier.
     var version = 0
