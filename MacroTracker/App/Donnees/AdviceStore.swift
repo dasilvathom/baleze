@@ -60,7 +60,7 @@ final class AdviceStore: NSObject, ObservableObject {
     /// Une seule petite lecture. Vrai si un nouvel avis est arrivé.
     @discardableResult
     func refresh() async -> Bool {
-        guard ClaudeAdvice.isOn, !reading, let repo = inbox.repo, let key = secret.read() else { return false }
+        guard !reading, let repo = inbox.repo, let key = secret.read() else { return false }
         reading = true
         defer { reading = false }
         guard let found = try? await RepoClient(repo: repo, key: key).read(ClaudeAdvice.path).map(\.data) as Data?? else { return false }
@@ -167,7 +167,7 @@ final class AdviceStore: NSObject, ObservableObject {
 
     /// iOS choisit le moment exact, jamais avant celui demandé.
     func schedule() {
-        guard ClaudeAdvice.isOn, notifies, inbox.repo != nil else { cancel(); return }
+        guard notifies, inbox.repo != nil else { cancel(); return }
         let r = BGAppRefreshTaskRequest(identifier: Self.task)
         r.earliestBeginDate = AdviceInbox.next(after: Date(), waits: inbox.waits(Date()))
         try? BGTaskScheduler.shared.submit(r)

@@ -14,6 +14,7 @@ extension Store {
     func followAuto(_ steps: StepsService, _ gym: GymStore, isTraining: Bool) {
         guard journal.isAuto || journal.auto?.days.isEmpty == false else { return }
         refreshDay()
+        guard isOpen else { return }
         var j = journal
         if j.settings.stepsEnabled {
             if steps.pastRead { j.settleAuto(walk: steps.pastWalk, sessions: gym.past(before: j.date)) }

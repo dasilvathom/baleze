@@ -366,6 +366,6 @@ struct RoutineEntryView: View {
     }
 
     private func rest(_ by: Int) {
-        change { let s = max(0, ($0.restSeconds ?? 0) + by); $0.restSeconds = s > 0 ? s : nil }
+        change { let s = min(max(0, ($0.restSeconds ?? 0) + by), 3600); $0.restSeconds = s > 0 ? s : nil }
     }
 }

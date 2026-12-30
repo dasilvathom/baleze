@@ -107,12 +107,15 @@ struct Journal: Codable, Equatable {
     mutating func rollOver(to today: String) -> Bool {
         guard today != date else { return false }
         sync()
-        if var guess = autoDay {
+        // Jour déjà ouvert, quand la date a reculé (voyage, horloge changée) ou revient ensuite
+        let known = history[today]
+        if var guess = autoDay, auto?.days[today] == nil {
             guess.isGuess = true
             auto?.days[today] = guess
         }
         date = today
-        foods = []
+        foods = known?.foods ?? []
+        if let d = known?.day, settings.isVisible(d) { (day, started) = (d, today) }
         sync()
         return true
     }
@@ -120,9 +123,9 @@ struct Journal: Codable, Equatable {
     private mutating func sync() {
         history[date] = foods.isEmpty ? nil : DayRecord(day: day, foods: foods, targets: targets)
         let start = DateKey.adding(-Self.historyDays, to: date)
-        history = history.filter { $0.key >= start && $0.key <= date }
-        if let s = switches { switches = s.filter { $0.key >= start && $0.key <= date } }
-        if let a = auto { auto?.days = a.days.filter { $0.key >= start && $0.key <= date } }
+        history = history.filter { $0.key >= start }
+        if let s = switches { switches = s.filter { $0.key >= start } }
+        if let a = auto { auto?.days = a.days.filter { $0.key >= start } }
     }
 
     // MARK: Journal du jour
@@ -333,5 +336,24 @@ struct Journal: Codable, Equatable {
             targets[k] = records.reduce(0) { $0 + $1.targets[k] } / n
         }
         return Average(days: records.count, eaten: eaten, targets: targets)
+    }
+}
+
+/// Lit et écrit le journal. Un fichier abîmé est copié à côté avant d'être remplacé.
+struct JournalFile {
+    let url: URL
+
+    /// nil sans journal. Erreur si le fichier existe et ne peut pas être ouvert : il ne faut alors rien écrire par-dessus.
+    func load() throws -> Journal? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let data = try Data(contentsOf: url)
+        if let saved = try? JSONDecoder().decode(Journal.self, from: data) { return saved }
+        try data.write(to: url.deletingPathExtension().appendingPathExtension("illisible.json"), options: .atomic)
+        return nil
+    }
+
+    func save(_ journal: Journal) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(journal).write(to: url, options: .atomic)
     }
 }

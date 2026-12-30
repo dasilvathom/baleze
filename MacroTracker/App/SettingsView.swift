@@ -146,10 +146,8 @@ struct SettingsView: View {
             page("Lien Claude", claude.summary) { path = [.claude] }
             if claude.linked {
                 page("Sauvegarde", claude.backupSummary) { path = [.backup] }
-                if ClaudeAdvice.isOn {
-                    Toggle(isOn: Binding(get: { advice.notifies }, set: advice.setNotifies)) { line("Notification des avis de Claude") }
-                        .tint(Theme.switchOn).frame(minHeight: 48)
-                }
+                Toggle(isOn: Binding(get: { advice.notifies }, set: advice.setNotifies)) { line("Notification des avis de Claude") }
+                    .tint(Theme.switchOn).frame(minHeight: 48)
             }
             if HealthExport.isAvailable {
                 Toggle(isOn: Binding(get: { health.isOn }, set: { on in Task { await health.turn(on, gym, weightKg: settings.weightKg) } })) { line("Séances dans Santé") }

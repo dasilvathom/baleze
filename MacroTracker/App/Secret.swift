@@ -26,11 +26,3 @@ struct Secret {
 
     func delete() { SecItemDelete(query as CFDictionary) }
 }
-
-extension Secret {
-    /// Balèze ne lit plus Hevy : la clé enregistrée par une ancienne version est effacée.
-    static func forgetHevy() {
-        Secret(service: "Hevy", account: "cle-api").delete()
-        UserDefaults.standard.removeObject(forKey: "hevyExerciseKinds")
-    }
-}

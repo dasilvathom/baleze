@@ -1,9 +1,7 @@
 import Foundation
 
 /// Avis écrit par Claude dans `analyse.json`. L'app le lit et le montre, elle ne l'écrit jamais.
-/// Pour retirer cette partie : `isOn` à faux.
 struct ClaudeAdvice: Codable, Equatable {
-    static let isOn = true
     static let path = "analyse.json"
     static let maxPoints = 5
 

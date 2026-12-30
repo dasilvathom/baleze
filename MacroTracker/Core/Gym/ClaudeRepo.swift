@@ -261,6 +261,8 @@ struct RepoSync {
             }
             let final = RoutineFile(library())
             if remote != nil, final.says(theirs) { state.base = final; return }
+            // Un fichier que l'app ne saurait pas relire bloquerait les envois suivants, même une fois la routine corrigée
+            _ = try RoutineFile.read(final.data, knows: { _ in true })
             guard try await client.write("routines.json", final.data, sha: remote?.sha, message: "Routines modifiées dans Balèze") != nil else { continue }
             state.base = final
             return

@@ -265,6 +265,28 @@ final class ClaudeTests: XCTestCase {
         }
     }
 
+    /// Ce que l'app écrit, elle sait le relire : une routine en cours de saisie ne bloque pas les envois suivants.
+    func testRoutineEnCoursDeSaisie() async throws {
+        try await sync()
+        // 8 à 12 devient 15 à 20, avec une pause après le premier nombre
+        library.routines[0].entries[0].sets[1].low = 15
+        try await sync()
+        XCTAssertTrue(hub.text("routines.json").contains("\"repsMin\" : 12"))
+        try await sync()
+        library.routines[0].entries[0].sets[1].high = 20
+        try await sync()
+        XCTAssertTrue(hub.text("routines.json").contains("\"repsMax\" : 20"))
+
+        // Refusé avant l'envoi : le dépôt reste lisible, et corriger sur l'iPhone suffit
+        let good = hub.text("routines.json")
+        library.routines[0].entries[0].restSeconds = 3615
+        await fails("repos")
+        XCTAssertEqual(hub.text("routines.json"), good)
+        library.routines[0].entries[0].restSeconds = 120
+        try await sync()
+        XCTAssertTrue(hub.text("routines.json").contains("\"reposSecondes\" : 120"))
+    }
+
     func testEnregistrementImpossible() async throws {
         try await sync()
         edit { $0.routines[0].nom = "Claude" }
@@ -333,8 +355,8 @@ final class ClaudeTests: XCTestCase {
         let text = String(decoding: data, as: UTF8.self)
         for word in ["cle-secrete", "Bearer", "api-key", "token"] { XCTAssertFalse(text.contains(word)) }
 
-        for bad in [text.replacingOccurrences(of: "\"start\"", with: "\"debut\""), text.replacingOccurrences(of: "\"exerciseID\" : \"hevy:B\"", with: "\"exerciseID\" : 3"), String(text.dropLast(40)), "", "{}",
-                    text.replacingOccurrences(of: "\"Baleze\"", with: "\"Autre\""), text.replacingOccurrences(of: "\"format\" : 2", with: "\"format\" : 9")] {
+        for bad in [text.replacingOccurrences(of: "\"start\"", with: "\"debut\""), text.replacingOccurrences(of: "\"exerciseID\":\"hevy:B\"", with: "\"exerciseID\":3"), String(text.dropLast(40)), "", "{}",
+                    text.replacingOccurrences(of: "\"Baleze\"", with: "\"Autre\""), text.replacingOccurrences(of: "\"format\":2", with: "\"format\":9")] {
             XCTAssertNotEqual(bad, text)
             XCTAssertThrowsError(try Backup.read(Data(bad.utf8)))
         }

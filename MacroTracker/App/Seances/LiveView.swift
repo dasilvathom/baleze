@@ -320,10 +320,7 @@ struct LiveSets: View {
         HStack(spacing: 8) {
             Text("Série").frame(width: 44, alignment: .leading)
             Text("Avant").frame(width: 62, alignment: .leading)
-            if tracking.hasWeight { Text(tracking == .assisted ? "Aide, kg" : tracking == .weighted ? "Lest, kg" : "kg").frame(maxWidth: .infinity) }
-            if tracking.hasReps { Text("Reps").frame(maxWidth: .infinity) }
-            if tracking.hasDuration { Text("min : s").frame(maxWidth: .infinity) }
-            if tracking.hasDistance { Text(tracking == .distanceDuration ? "km" : "m").frame(maxWidth: .infinity) }
+            SetTitles(tracking: tracking)
             Color.clear.frame(width: 46, height: 1)
         }
         .font(.footnote.weight(.bold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
@@ -337,15 +334,6 @@ struct LiveSets: View {
                 l.entries[i].sets[j][keyPath: key] = v
             }
         })
-    }
-
-    private func label(_ s: LoggedSet) -> String {
-        switch s.type {
-        case .warmup: return "Éch."
-        case .drop: return "Dég."
-        case .failure: return "Échec"
-        case .normal: return "\(entry.sets.prefix { $0.id != s.id }.filter { $0.type != .warmup }.count + 1)"
-        }
     }
 
     private func short(_ s: LoggedSet?) -> String {
@@ -365,7 +353,7 @@ struct LiveSets: View {
                     Picker("Type", selection: bind(s, \.type)) { ForEach(SetType.allCases) { Text($0.label).tag($0) } }
                     Button("Supprimer la série", systemImage: "trash", role: .destructive) { store.change { $0.removeSet(s.id) } }
                 } label: {
-                    Text(label(s)).font(.figure(.title3)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(entry.sets.label(s)).font(.figure(.title3)).lineLimit(1).minimumScaleFactor(0.6)
                         .foregroundStyle(s.type == .normal ? Theme.ink : Theme.secondary)
                         .frame(width: 44, height: 46, alignment: .leading).contentShape(Rectangle())
                 }

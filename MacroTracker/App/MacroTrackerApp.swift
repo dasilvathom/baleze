@@ -17,7 +17,6 @@ struct MacroTrackerApp: App {
         #if DEBUG
         DemoGym.install()
         #endif
-        Secret.forgetHevy()
         // Dès le lancement, même en arrière-plan ou depuis une notification
         _ = Self.advice
         if #available(iOS 17.0, *) { LiveButtonIntent.run = { await Self.liveStore.apply($0) } }

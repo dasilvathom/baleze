@@ -30,6 +30,7 @@ final class FollowUpStore: ObservableObject {
     }
 
     func update(_ store: Store, _ steps: StepsService, _ gym: GymStore) {
+        guard store.isOpen else { return }
         open()
         var f = followUp
         f.update(store.journal, walk: steps.pastWalk, sessions: gym.past(before: store.journal.date, days: Activity.days), weighIns: steps.weighIns ?? [])

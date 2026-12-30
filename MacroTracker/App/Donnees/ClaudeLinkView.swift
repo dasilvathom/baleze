@@ -14,7 +14,7 @@ struct ClaudeLinkView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if claude.linked { linked } else { form }
-                if claude.linked, ClaudeAdvice.isOn { analysis }
+                if claude.linked { analysis }
                 if !claude.state.versions.isEmpty { versions }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)

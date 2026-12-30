@@ -23,15 +23,6 @@ struct Backup: Codable {
     var data: Data {
         get throws {
             let e = JSONEncoder()
-            e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            return try e.encode(self)
-        }
-    }
-
-    /// Le même contenu sans mise en page, pour les envois.
-    var compact: Data {
-        get throws {
-            let e = JSONEncoder()
             e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             return try e.encode(self)
         }

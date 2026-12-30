@@ -18,7 +18,7 @@ enum BackupFiles {
 
     /// Remplace tout, ou rien. L'état d'avant est écrit d'abord.
     static func restore(_ b: Backup, _ store: Store, _ gym: GymStore, _ follow: FollowUpStore) throws {
-        guard gym.isOpen else { throw FormatError("Tes séances ne sont pas disponibles. Relance Balèze, puis réessaie.") }
+        guard gym.isOpen, store.isOpen else { throw FormatError("Tes données ne sont pas disponibles. Relance Balèze, puis réessaie.") }
         let before = Backup(date: Date(), journal: store.journal, library: gym.library, followUp: follow.followUp)
         try before.data.write(to: previous, options: .atomic)
         // Le journal d'abord : il suit ensuite les séances restaurées

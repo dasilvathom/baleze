@@ -20,10 +20,10 @@ struct AnalysisView: View {
     }
 
     var body: some View {
-        if ClaudeAdvice.isOn { claude }
+        claude
         Group {
             if let a = analysis {
-                if ClaudeAdvice.isOn { heading("Calcul de l'iPhone") }
+                heading("Calcul de l'iPhone")
                 part("Situation actuelle", a.now)
                 part("À court terme", a.short, "cette semaine")
                 part("À moyen terme", a.medium, "4 à 8 semaines")

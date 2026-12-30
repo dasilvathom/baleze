@@ -35,6 +35,50 @@ final class JournalTests: XCTestCase {
         XCTAssertEqual(j.pastDays.last, "2026-12-05")
     }
 
+    /// Ouvert à Paris après minuit, puis à New York où c'est encore la veille.
+    func testLaDateRecule() {
+        var j = Journal(today: "2026-12-30")
+        j.setDay(.sport)
+        j.add(name: "Dîner", macros: meal)
+        j.rollOver(to: "2026-12-31")
+        j.setDay(.rest)
+        j.add(name: "Nuit", macros: meal)
+        j.rollOver(to: "2026-12-30")
+        XCTAssertEqual(j.foods.map(\.name), ["Dîner"])
+        XCTAssertEqual(j.day, .sport)
+        XCTAssertTrue(j.pastDays.isEmpty)
+        j.add(name: "Encore", macros: meal)
+        j.rollOver(to: "2026-12-31")
+        XCTAssertEqual(j.foods.map(\.name), ["Nuit"])
+        XCTAssertEqual(j.day, .rest)
+        XCTAssertEqual(j.history["2026-12-30"]?.foods.map(\.name), ["Dîner", "Encore"])
+        j.rollOver(to: "2027-01-01")
+        XCTAssertTrue(j.foods.isEmpty)
+        XCTAssertEqual(j.pastDays, ["2026-12-31", "2026-12-30"])
+    }
+
+    /// Un fichier qui existe mais ne s'ouvre pas donne une erreur, jamais un journal vide.
+    func testFichierDuJournal() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = JournalFile(url: folder.appendingPathComponent("journal.json"))
+        XCTAssertNil(try file.load())
+        var j = Journal(today: "2026-12-30")
+        j.add(name: "Barre", macros: meal)
+        try file.save(j)
+        XCTAssertEqual(try file.load(), j)
+
+        // Abîmé : une copie est gardée
+        try Data("abîmé".utf8).write(to: file.url)
+        XCTAssertNil(try file.load())
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("journal.illisible.json")), Data("abîmé".utf8))
+
+        // Un dossier à la place du fichier : la lecture échoue
+        try FileManager.default.removeItem(at: file.url)
+        try FileManager.default.createDirectory(at: file.url, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try file.load())
+    }
+
     func testMoyenneSansLesJoursExclus() {
         var j = Journal(today: "2026-12-20")
         j.add(name: "A", macros: Macros(kcal: 1000))

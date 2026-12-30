@@ -13,6 +13,31 @@ struct NoteField: View {
     }
 }
 
+/// Titres des colonnes de valeurs, pour une routine comme pour la séance en cours.
+struct SetTitles: View {
+    let tracking: Tracking
+    var reps = "Reps"
+
+    var body: some View {
+        if tracking.hasWeight { Text(tracking == .assisted ? "Aide, kg" : tracking == .weighted ? "Lest, kg" : "kg").frame(maxWidth: .infinity) }
+        if tracking.hasReps { Text(reps).frame(maxWidth: .infinity) }
+        if tracking.hasDuration { Text("min : s").frame(maxWidth: .infinity) }
+        if tracking.hasDistance { Text(tracking == .distanceDuration ? "km" : "m").frame(maxWidth: .infinity) }
+    }
+}
+
+extension [LoggedSet] {
+    /// Type de la série, ou son numéro parmi celles hors échauffement.
+    func label(_ s: LoggedSet) -> String {
+        switch s.type {
+        case .warmup: return "Éch."
+        case .drop: return "Dég."
+        case .failure: return "Échec"
+        case .normal: return "\(prefix { $0.id != s.id }.filter { $0.type != .warmup }.count + 1)"
+        }
+    }
+}
+
 /// Séries d'un exercice, prévues (fourchette de reps) ou faites (nombre de reps).
 struct SetsEditor: View {
     @Binding var sets: [LoggedSet]
@@ -35,24 +60,11 @@ struct SetsEditor: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("Série").frame(width: 54, alignment: .leading)
-            if tracking.hasWeight { Text(tracking == .assisted ? "Aide, kg" : tracking == .weighted ? "Lest, kg" : "kg").frame(maxWidth: .infinity) }
-            if tracking.hasReps { Text(planned ? "Reps, de … à …" : "Reps").frame(maxWidth: .infinity) }
-            if tracking.hasDuration { Text("min : s").frame(maxWidth: .infinity) }
-            if tracking.hasDistance { Text(tracking == .distanceDuration ? "km" : "m").frame(maxWidth: .infinity) }
+            SetTitles(tracking: tracking, reps: planned ? "Reps, de … à …" : "Reps")
             Color.clear.frame(width: 32, height: 1)
         }
         .font(.footnote.weight(.bold)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.7)
         .accessibilityHidden(true)
-    }
-
-    /// Numéro parmi les séries hors échauffement.
-    private func label(_ s: LoggedSet) -> String {
-        switch s.type {
-        case .warmup: return "Éch."
-        case .drop: return "Dég."
-        case .failure: return "Échec"
-        case .normal: return "\(sets.prefix { $0.id != s.id }.filter { $0.type != .warmup }.count + 1)"
-        }
     }
 
     private func bind<T>(_ s: LoggedSet, _ key: WritableKeyPath<LoggedSet, T>) -> Binding<T> {
@@ -73,7 +85,7 @@ struct SetsEditor: View {
                 Picker("Type", selection: bind(s, \.type)) { ForEach(SetType.allCases) { Text($0.label).tag($0) } }
             } label: {
                 HStack(spacing: 3) {
-                    Text(label(s)).font(.figure(.body)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(sets.label(s)).font(.figure(.body)).lineLimit(1).minimumScaleFactor(0.7)
                     Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.secondary)
                 }
                 .foregroundStyle(Theme.ink)

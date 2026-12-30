@@ -188,6 +188,8 @@ extension RoutineFile.Series {
     init(_ s: LoggedSet) {
         type = RoutineFile.name(s.type)
         kg = s.weightKg; reps = s.reps; repsMin = s.repMin; repsMax = s.repMax; secondes = s.seconds; metres = s.meters; autre = s.custom
+        // À l'envers, le temps de taper le deuxième nombre
+        if let a = repsMin, let b = repsMax, a > b { (repsMin, repsMax) = (b, a) }
     }
 }
 

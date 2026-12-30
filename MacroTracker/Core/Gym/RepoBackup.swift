@@ -50,7 +50,7 @@ struct RepoBackup {
     /// Envoie la sauvegarde si elle a changé. `save` garde l'état avant l'envoi : l'app peut être arrêtée pendant.
     func send(_ backup: Backup, _ state: inout BackupState, save: (BackupState) -> Void = { _ in }) async throws {
         guard !state.isOff, !state.waits || state.mayReplace else { return }
-        let data = try backup.compact, size = BackupState.Size(backup)
+        let data = try backup.data, size = BackupState.Size(backup)
         guard let digest = Self.digest(data) else { throw FormatError("La sauvegarde n'a pas pu être créée.") }
         if state.sent?.digest == digest, !state.mayReplace { state.trying = nil; return }
         if !state.mayReplace, state.size?.lost(size) ?? false { state.waits = true; return }

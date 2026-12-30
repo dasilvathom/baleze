@@ -123,7 +123,7 @@ final class ClaudeStore: ObservableObject {
     func backUp() async {
         // Une synchronisation en cours change le même état
         for _ in 0..<100 where working { try? await Task.sleep(nanoseconds: 200_000_000) }
-        guard !working, let repo = state.repo, !state.backup.isOff, let gym, let store, gym.isOpen else { return }
+        guard !working, let repo = state.repo, !state.backup.isOff, let gym, let store, gym.isOpen, store.isOpen else { return }
         guard let key = secret.read() else { backupError = "La clé n'est plus sur cet iPhone. Débranche puis reconnecte le dépôt."; return }
         working = true
         var b = state.backup

@@ -13,7 +13,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if store.saveFailed {
-                    Text("L'enregistrement a échoué. Vérifie l'espace libre sur l'iPhone.").font(.footnote).foregroundStyle(Theme.bad)
+                    Text(store.isOpen ? "L'enregistrement a échoué. Vérifie l'espace libre sur l'iPhone." : "Ton journal n'a pas pu être ouvert. Rien n'est écrit par-dessus. Relance Balèze.").font(.footnote).foregroundStyle(Theme.bad)
                 }
                 ScreenHeader(title: title) { dayPicker }
                 CaloriesPanel(eaten: journal.totals.kcal, target: journal.targets.kcal) { if journal.isAuto { autoDetail } }

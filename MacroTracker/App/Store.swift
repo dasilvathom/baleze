@@ -7,25 +7,24 @@ final class Store: ObservableObject {
     @Published private(set) var journal: Journal
     @Published var saveFailed = false
 
-    private let file: URL
+    private let file: JournalFile
+    /// Faux si le fichier existe et n'a pas pu être ouvert : rien n'est alors écrit par-dessus.
+    private(set) var isOpen = false
 
     init(file: URL = Store.defaultFile) {
-        self.file = file
-        let today = DateKey.from(Date())
-        if let data = try? Data(contentsOf: file) {
-            if let saved = try? JSONDecoder().decode(Journal.self, from: data) {
-                journal = saved
-            } else {
-                // Fichier illisible : on le met de côté au lieu de l'écraser
-                let backup = file.deletingPathExtension().appendingPathExtension("illisible.json")
-                try? FileManager.default.removeItem(at: backup)
-                try? FileManager.default.moveItem(at: file, to: backup)
-                journal = Journal(today: today)
-            }
-        } else {
-            journal = Journal(today: today)
-        }
+        self.file = JournalFile(url: file)
+        journal = Journal(today: DateKey.from(Date()))
         refreshDay()
+    }
+
+    /// Relit le fichier s'il n'a pas pu l'être, par exemple avant le premier déverrouillage de l'iPhone.
+    private func open() {
+        guard !isOpen else { return }
+        do {
+            if let saved = try file.load() { journal = saved }
+            isOpen = true
+            saveFailed = false
+        } catch { saveFailed = true }
     }
 
     nonisolated static var defaultFile: URL {
@@ -34,6 +33,8 @@ final class Store: ObservableObject {
 
     /// Applique un changement puis enregistre. Si minuit est passé, on change d'abord de jour.
     func update(_ change: (inout Journal) -> Void) {
+        open()
+        guard isOpen else { return }
         var j = journal
         j.rollOver(to: DateKey.from(Date()))
         change(&j)
@@ -43,6 +44,8 @@ final class Store: ObservableObject {
 
     /// Journal venu d'une sauvegarde. Faux s'il n'a pas pu être enregistré : l'ancien reste.
     func replace(_ new: Journal) -> Bool {
+        open()
+        guard isOpen else { return false }
         let old = journal
         journal = new
         journal.rollOver(to: DateKey.from(Date()))
@@ -83,6 +86,7 @@ final class Store: ObservableObject {
     /// Objectif du matin, et retour en arrière pour les jours dont la séance a été supprimée ou déplacée.
     func follow(_ library: GymLibrary) {
         refreshDay()
+        guard isOpen else { return }
         var j = journal
         j.startDay(planned: library.routines.contains { $0.days.contains(GymWeek.weekday(Date())) })
         if let switches = j.switches, !switches.isEmpty {
@@ -95,13 +99,13 @@ final class Store: ObservableObject {
     }
 
     func refreshDay() {
+        open()
         if journal.date != DateKey.from(Date()) { update { _ in } }
     }
 
     private func save() {
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(journal).write(to: file, options: .atomic)
+            try file.save(journal)
             saveFailed = false
         } catch {
             saveFailed = true

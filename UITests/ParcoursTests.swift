@@ -1,7 +1,7 @@
 import XCTest
 
 /// Parcours complet dans le simulateur, avec une capture de chaque écran.
-/// La photothèque du simulateur doit contenir une étiquette (voir .github/workflows/ios.yml).
+/// La photothèque du simulateur doit contenir une étiquette (`xcrun simctl addmedia booted Tests/CoreTests/Etiquettes/table.jpg`).
 final class ParcoursTests: XCTestCase {
     private let app = XCUIApplication()
 

@@ -50,14 +50,14 @@ Les séances viennent de l'onglet Séances : celles du jour, et celles des 30 de
 
 ## Séances
 
-L'onglet Séances a trois parties :
+L'onglet Séances a quatre parties :
 
 - Routines : dossiers (fermés au départ, un toucher les ouvre ou les ferme), jour prévu, exercices, séries, poids, fourchette de répétitions, repos, supersets et notes. La carte « Prochaine séance » suit les jours prévus.
 - Historique : toutes les séances, à modifier ou supprimer, et les séries par muscle de la semaine.
-- Exercices : pas d'onglet. La liste complète, avec recherche, filtres et création, s'ouvre en ajoutant un exercice à une routine ou à une séance. Les fiches s'ouvrent depuis Records, une routine ou une séance.
 - Records : le record principal de chaque exercice, du plus récent au plus ancien, avec recherche et filtres. Le détail est sur la fiche.
-- Objectif « Auto » (accueil, choix du jour) : calories calculées d'après la dépense prévue du jour (base assise, pas faits et pas habituels du reste de la journée, séance faite ou prévue), moins 15 % en sèche, égales à la dépense en équilibre, plus 8 % en prise de masse, jamais sous le métabolisme de base. Un jour fini garde l'objectif de sa vraie dépense. Les paires d'objectifs ne s'appliquent pas. Règle et constantes : `Core/AutoGoal.swift`.
 - Analyse : la situation actuelle, quoi faire cette semaine et sur 4 à 8 semaines. Tout est calculé sur l'iPhone à partir des repas, des pesées, des pas et des séances. Aujourd'hui n'est jamais jugé. En sèche, un poids stable ne fait pas conseiller moins de calories avec moins de 21 jours notés, ou si les calories viennent de remonter. Un total par jour est gardé 180 jours (`suivi.json`), à part du journal.
+
+La liste complète des exercices, avec recherche, filtres et création, s'ouvre en ajoutant un exercice à une routine ou à une séance. Les fiches s'ouvrent depuis Records, une routine ou une séance.
 
 « Commencer » lance une routine, « Séance libre » une séance vide, « Refaire cette séance » une séance passée. La séance en cours est écrite à chaque changement dans son propre fichier et revient telle quelle si l'app est fermée. Le repos suit l'heure de fin, avec une notification quand l'app n'est pas à l'écran.
 
@@ -67,7 +67,7 @@ En fin de séance, quand toutes les séries normales d'un exercice de la routine
 
 Dans Réglages > Objectifs, deux objectifs se lient, repos et séance. Chaque matin, l'objectif de la paire suit les routines prévues ; terminer une séance fait passer la journée à l'objectif de séance. Sans paire, rien ne bouge.
 
-Les séances et routines reprises de Hevy avant le retrait de ce lien (29 décembre 2026) sont conservées. Leurs identifiants (« hevy » dans les fichiers) servent encore au calcul des calories et aux images : ne pas les changer. L'app ne contacte plus Hevy et efface la clé d'une ancienne version.
+Les séances et routines reprises de Hevy avant le retrait de ce lien (29 décembre 2026) sont conservées. Leurs identifiants (« hevy » dans les fichiers) servent encore au calcul des calories et aux images : ne pas les changer. L'app ne contacte plus Hevy.
 
 Tout est dans un fichier à part du journal. Une séance n'est comptée qu'une fois dans « Dépensé » ; si elle est modifiée ou supprimée dans Balèze, « Dépensé » suit.
 
@@ -109,6 +109,8 @@ Dans Réglages, « Période en cours » choisit les couleurs du déficit et du s
 
 Chaque type de jour a ses objectifs (huit au départ). Dans Réglages > Objectifs, touche une carte pour changer ses valeurs, la renommer ou la supprimer, sauf la dernière. L'interrupteur choisit les objectifs proposés dans « Aujourd'hui ».
 
+L'objectif « Auto » se choisit sur l'accueil, avec le type de jour : calories calculées d'après la dépense prévue du jour (base assise, pas faits et pas habituels du reste de la journée, séance faite ou prévue), moins 15 % en sèche, égales à la dépense en équilibre, plus 8 % en prise de masse, jamais sous le métabolisme de base. Un jour fini garde l'objectif de sa vraie dépense. Les paires d'objectifs ne s'appliquent pas. Règle et constantes : `Core/AutoGoal.swift`.
+
 Ce sont des repères affichés à part : la moyenne des 30 jours n'entre pas dans le chiffre du jour, et ils ne changent ni les objectifs ni les moyennes. Sans Santé, l'iPhone ne garde que 7 jours de pas.
 
 ## Poids
@@ -128,4 +130,4 @@ Ce sont des repères affichés à part : la moyenne des 30 jours n'entre pas dan
 - Essayer le lien Claude sans GitHub : avec `-essai`, dépôt `essai/prive` et clé `essai`. `-github-claude` simule un changement de Claude, `-github-invalide` un fichier coupé, `-essai-neuf -github-garde` une app neuve face à un dépôt déjà rempli.
 - `UITests` : parcours dans le simulateur, à lancer sur le Mac.
 - À chaque version installée, mettre à jour la date de `MacroTracker/App/AppInfo.swift`. Le numéro de version ne change que sur demande.
-- `archives/kalo-1.6` : copie de l'app avant son changement de nom (Kalo 1.6), à ne pas modifier.
+- L'app d'avant son changement de nom (Kalo 1.6) est à l'étiquette git `kalo-1.6`.
