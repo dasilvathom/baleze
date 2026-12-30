@@ -867,7 +867,7 @@ final class SeancesTests: XCTestCase {
     private func openAnalysis() {
         app.buttons["Séances"].tap()
         app.buttons["Analyse"].tap()
-        wait(app.staticTexts["Avis de Claude"])
+        wait(app.staticTexts["Analyse Claude"])
     }
 
     func testNouvelleAnalyse() {
@@ -950,10 +950,10 @@ final class SeancesTests: XCTestCase {
         XCTAssertNotEqual(app.buttons["Analyse"].value as? String, "nouveau")
         app.buttons["Analyse"].tap()
         allowNotifications()
-        wait(app.staticTexts["Avis de Claude"])
+        wait(app.staticTexts["Analyse Claude"])
         wait(text("Reviens à ton objectif"))
         capture("35-avis-de-claude")
-        reveal(app.staticTexts["Calcul de l'iPhone"])
+        reveal(app.staticTexts["Analyse Données"])
 
         // Nouvel avis, app ouverte : une pastille jusqu'à lecture
         relaunch(["-analyse-essai", "-avis-nouveau"])

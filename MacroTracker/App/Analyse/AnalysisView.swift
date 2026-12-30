@@ -23,7 +23,7 @@ struct AnalysisView: View {
         claude
         Group {
             if let a = analysis {
-                heading("Calcul de l'iPhone")
+                heading("Analyse Données")
                 part("Situation actuelle", a.now)
                 part("À court terme", a.short, "cette semaine")
                 part("À moyen terme", a.medium, "4 à 8 semaines")
@@ -44,7 +44,7 @@ struct AnalysisView: View {
     @ViewBuilder private var claude: some View {
         Group {
             HStack(spacing: 8) {
-                heading("Avis de Claude")
+                heading("Analyse Claude")
                 if let a = advice.inbox.advice {
                     if a.isOld(today: store.journal.date) { StatePill(text: "Ancien", good: false) }
                     Spacer(minLength: 8)
