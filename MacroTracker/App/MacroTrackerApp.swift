@@ -74,7 +74,7 @@ struct MacroTrackerApp: App {
         return HealthExport()
     }
 
-    /// Envoie ailleurs ce qui a changé : dépôt de Claude et Santé, si Bob les a activés.
+    /// Envoie ailleurs ce qui a changé : dépôt de Claude et Santé, si l'utilisateur les a activés.
     private func sendHealth() { Task { await health.sync(gym, weightKg: store.journal.settings.weightKg) } }
 
     var body: some Scene {

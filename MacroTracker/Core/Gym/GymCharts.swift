@@ -278,7 +278,7 @@ extension GymLibrary {
 
 // MARK: Conseil de poids
 
-/// Charge pour la prochaine séance. Rien ne change sans l'accord de Bob.
+/// Charge pour la prochaine séance. Rien ne change sans l'accord de l'utilisateur.
 struct WeightAdvice: Equatable, Identifiable {
     let entryID: UUID
     let exerciseID: String

@@ -18,7 +18,7 @@ final class ExerciseCatalog: ObservableObject {
         if let data = try? Data(contentsOf: Self.listFile), let list = try? JSONDecoder().decode([RepDBExercise].self, from: data) { show(list) }
     }
 
-    /// Traductions livrées avec l'app compilée sur le Mac de Bob. Une copie reste sur l'iPhone :
+    /// Traductions livrées avec l'app compilée sur le Mac. Une copie reste sur l'iPhone :
     /// une version installée sans ce fichier privé garde donc les noms français.
     private func readFrench() {
         func read(_ url: URL?) -> RepDBFrench? { url.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(RepDBFrench.self, from: $0) } }
@@ -53,7 +53,7 @@ final class ExerciseCatalog: ObservableObject {
 
     func steps(_ e: Exercise) -> [String] { detail(e).map { french.steps[$0.id] ?? $0.instructions } ?? [] }
 
-    /// Exercices de la grande liste qui ne sont pas déjà parmi ceux de Bob.
+    /// Exercices de la grande liste qui ne sont pas déjà parmi ceux de l'utilisateur.
     func others(than mine: [Exercise]) -> [Exercise] {
         let known = Set(mine.compactMap(\.repdbID))
         return all.filter { !known.contains($0.repdbID ?? "") }

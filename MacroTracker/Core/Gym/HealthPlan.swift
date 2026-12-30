@@ -6,7 +6,7 @@ struct HealthWorkout: Equatable {
     var start: Date
     var end: Date
     var kcal: Double?
-    /// Change avec les heures et les séries, mais pas avec le poids de Bob : une pesée ne doit pas tout renvoyer.
+    /// Change avec les heures et les séries, mais pas avec le poids de l'utilisateur : une pesée ne doit pas tout renvoyer.
     var signature: String
 }
 
@@ -16,7 +16,7 @@ struct HealthPlan: Equatable {
     var delete: [String] = []
     var save: [HealthWorkout] = []
 
-    /// `sent` : ce qui a déjà été écrit, par séance. Une séance déjà écrite n'est pas renvoyée, même si Bob l'a retirée de Santé.
+    /// `sent` : ce qui a déjà été écrit, par séance. Une séance déjà écrite n'est pas renvoyée, même si l'utilisateur l'a retirée de Santé.
     init(_ l: GymLibrary, sent: [String: String], kcal: (Workout, _ weightKg: Double?) -> Double?, weightKg: Double?) {
         // Celles reprises de Hevy y sont peut-être déjà
         let wanted = l.workouts.filter { $0.hevy == nil && $0.end > $0.start }.map { w in
