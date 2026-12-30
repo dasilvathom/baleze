@@ -5,8 +5,9 @@
 > *English summary: a native iOS app (SwiftUI, iOS 16+) that tracks macros and strength workouts. It reads nutrition labels on device and drives the workout from the Lock Screen. I am a senior Android developer. I scoped, directed and tested this project; the Swift code was written by Claude Code.*
 
 <p align="center">
-  <img src="docs/captures/demo.gif" width="280" alt="Démonstration : l'accueil, une étiquette lue et ajoutée, une séance, le minuteur sur l'écran verrouillé, puis les graphiques et la silhouette">
+  <img src="docs/demo/baleze-demo.gif" width="280" alt="Démonstration : l'accueil, une étiquette lue et ajoutée, une séance, le minuteur sur l'écran verrouillé, puis les graphiques et la silhouette">
 </p>
+<p align="center"><a href="docs/demo/baleze-demo.mp4">Voir la vidéo en meilleure qualité</a></p>
 
 <table>
   <tr>
