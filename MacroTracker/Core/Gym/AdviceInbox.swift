@@ -1,6 +1,6 @@
 import Foundation
 
-/// Dernier avis de Claude lu dans le dépôt, et ce que Bob en a déjà vu.
+/// Dernier avis de Claude lu dans le dépôt, et ce que l'utilisateur en a déjà vu.
 struct AdviceInbox: Codable, Equatable {
     /// Dépôt d'où il vient.
     var repo: String?

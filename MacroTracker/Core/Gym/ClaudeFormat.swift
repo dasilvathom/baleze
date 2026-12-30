@@ -195,7 +195,7 @@ extension RoutineFile.Series {
 
 // MARK: Accord entre l'iPhone et le dépôt
 
-/// Réponse de Bob quand la même routine a changé des deux côtés.
+/// Réponse de l'utilisateur quand la même routine a changé des deux côtés.
 enum ConflictChoice { case mine, theirs }
 
 struct RoutineMerge: Equatable {

@@ -1,4 +1,4 @@
-/// Affiché en bas des Réglages. `version` ne change que si Bob le demande ;
+/// Affiché en bas des Réglages. `version` ne change que sur demande ;
 /// `build` change à chaque version installée sur l'iPhone.
 enum AppInfo {
     static let version = "1.9"
