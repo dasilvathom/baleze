@@ -1273,6 +1273,7 @@ final class SeancesTests: XCTestCase {
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         lock()
         wait(board.buttons["Série faite, 10 reps"])
+        XCTAssertTrue(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Temps de la séance'")).firstMatch.exists)
         app.terminate()
         sleep(1)
         wait(board.buttons["Série faite, 10 reps"])

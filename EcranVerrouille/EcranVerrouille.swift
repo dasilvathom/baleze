@@ -31,8 +31,10 @@ struct SeanceEnDirect: Widget {
                 Boutons(state: c.state, isOver: c.isOver)
                 HStack {
                     Text(c.attributes.name)
-                    Spacer()
-                    Text(c.state.progress)
+                    Spacer(minLength: 0)
+                    Duree(start: c.attributes.start)
+                    Spacer(minLength: 0)
+                    Text(c.state.progress).layoutPriority(1)
                 }
                 .font(.footnote.weight(.semibold)).foregroundStyle(Couleur.secondaire).lineLimit(1)
             }
@@ -49,7 +51,12 @@ struct SeanceEnDirect: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
                         Boutons(state: c.state, isOver: c.isOver)
-                        Text(c.state.progress).font(.footnote.weight(.semibold)).foregroundStyle(Couleur.secondaire)
+                        HStack {
+                            Duree(start: c.attributes.start)
+                            Spacer()
+                            Text(c.state.progress)
+                        }
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Couleur.secondaire)
                     }
                     .dynamicTypeSize(...(Boutons.exist ? .large : .accessibility5))
                 }
@@ -119,6 +126,21 @@ private struct Boutons: View {
                 .background(fond, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain).accessibilityLabel(label)
+    }
+}
+
+/// Temps depuis le début de la séance. iOS le fait avancer seul, sans réveiller l'app.
+private struct Duree: View {
+    let start: Date
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "stopwatch").accessibilityLabel("Temps de la séance")
+            // Sans largeur fixe, un compteur prend toute la ligne
+            Text(timerInterval: start...start.addingTimeInterval(86_400), countsDown: false)
+                .monospacedDigit().frame(width: 56, alignment: .leading)
+        }
+        .foregroundStyle(.white).layoutPriority(1)
+        .accessibilityElement(children: .combine)
     }
 }
 
