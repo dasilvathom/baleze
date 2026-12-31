@@ -311,7 +311,7 @@ extension LiveWorkout {
     func advice(_ r: Routine, _ exercises: [String: Exercise]) -> [WeightAdvice] {
         guard followsRoutine, r.id == routineID else { return [] }
         return entries.compactMap { e in
-            guard let x = exercises[e.exerciseID], [.weightReps, .weighted, .assisted].contains(x.tracking),
+            guard !isLeftover(e), let x = exercises[e.exerciseID], [.weightReps, .weighted, .assisted].contains(x.tracking),
                   let old = r.entries.first(where: { $0.id == e.id && $0.exerciseID == e.exerciseID }) else { return nil }
             let sets = e.sets.filter { $0.type == .normal }, made = sets.filter { done.contains($0.id) }
             guard !made.isEmpty, sets.allSatisfy({ $0.repMax != nil }) else { return nil }

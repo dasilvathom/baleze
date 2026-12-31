@@ -12,6 +12,8 @@ struct RepDBExercise: Codable, Equatable, Identifiable {
     let instructions: [String]
     /// Chemins des images, dans l'ordre du mouvement.
     let images: [String]
+    /// Absent des listes gardées par l'app avant la 1.11.
+    var movement: Movement?
 
     /// Version des données pour laquelle la table des correspondances a été vérifiée.
     static let base: URL = {
@@ -34,6 +36,10 @@ struct RepDBExercise: Codable, Equatable, Identifiable {
         let force_type: String?
         let equipment: String?
         let is_bodyweight: Bool?
+        let mechanic: String?
+        let difficulty: String?
+        let is_unilateral: Bool?
+        let variation_group: String?
         let primary_muscles: [String]?
         let secondary_muscles: [String]?
         let instructions_en: [String]?
@@ -50,7 +56,9 @@ struct RepDBExercise: Codable, Equatable, Identifiable {
                 : is_bodyweight == true ? .reps : .weightReps
             let flat = images?["flat"] ?? [:]
             return RepDBExercise(id: id, name: name_en, muscle: main, others: others, equipment: Raw.equipment(equipment), tracking: tracking,
-                                 instructions: instructions_en ?? [], images: ["main", "start", "peak"].compactMap { flat[$0] })
+                                 instructions: instructions_en ?? [], images: ["main", "start", "peak"].compactMap { flat[$0] },
+                                 movement: Movement(category: category ?? "", force: force_type ?? "", mechanic: mechanic ?? "", targets: Set(primary_muscles ?? []),
+                                                    station: equipment ?? "", oneSide: is_unilateral == true, advanced: difficulty == "advanced", family: variation_group ?? ""))
         }
 
         /// RepDB range les muscles par ordre alphabétique : on met d'abord celui sous lequel on cherche l'exercice.

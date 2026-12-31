@@ -40,6 +40,8 @@ struct LiveWorkout: Codable, Equatable {
     var current: UUID?
     var rest: Rest?
     var timer: SetTimer?
+    /// Exercices remplacés pendant la séance, par identifiant du nouveau.
+    var swaps: [UUID: Swap] = [:]
 
     /// Séance libre.
     init(name: String = "Séance libre", now: Date = Date()) {
@@ -86,6 +88,7 @@ struct LiveWorkout: Codable, Equatable {
         current = c.read(.current)
         rest = c.read(.rest)
         timer = c.read(.timer)
+        swaps = c.read(.swaps) ?? [:]
     }
 
     // MARK: Lecture
@@ -122,6 +125,13 @@ struct LiveWorkout: Codable, Equatable {
         previous?.reps ?? s.repMax.map(Double.init) ?? s.repMin.map(Double.init)
     }
 
+    /// Valeurs d'avant qui servent à préremplir. Après un remplacement, le poids a été recalculé : les anciennes reps n'iraient plus avec.
+    func usable(_ previous: LoggedSet?, _ entryID: UUID) -> LoggedSet? {
+        guard swaps[entryID] != nil, var p = previous else { return previous }
+        p.reps = nil
+        return p
+    }
+
     /// Reps à choisir sur l'écran verrouillé : bas, milieu et haut de la fourchette (8 à 12 : 8, 10, 12).
     /// Sans fourchette : le nombre prévu ou celui de la dernière fois, et 2 de moins ou de plus.
     static func repChoices(_ s: LoggedSet, _ previous: LoggedSet?) -> [Int] {
@@ -143,6 +153,7 @@ struct LiveWorkout: Codable, Equatable {
         guard let (i, j) = place(setID), !done.contains(setID) else { return false }
         if timer?.setID == setID { stopTimer(now: now) }
         var s = entries[i].sets[j]
+        let previous = usable(previous, entries[i].id)
         if t.hasReps { s.reps = reps.map(Double.init) ?? s.reps ?? Self.proposedReps(s, previous) }
         if t.hasWeight, s.weightKg == nil { s.weightKg = previous?.weightKg }
         let enough: Bool
@@ -156,6 +167,7 @@ struct LiveWorkout: Codable, Equatable {
         entries[i].sets[j] = s
         done.insert(setID)
         lastActivity = now
+        settleTrial(i, s)
         advance(from: i, setID, now)
         return true
     }
@@ -200,7 +212,7 @@ struct LiveWorkout: Codable, Equatable {
         entries[i].sets.remove(at: j)
     }
 
-    private mutating func forget(_ sets: [LoggedSet]) {
+    mutating func forget(_ sets: [LoggedSet]) {
         let ids = Set(sets.map(\.id))
         done.subtract(ids)
         if let r = rest, ids.contains(r.setID) { rest = nil }
@@ -302,7 +314,7 @@ struct LiveWorkout: Codable, Equatable {
     func updated(_ r: Routine) -> Routine? {
         guard followsRoutine, r.id == routineID else { return nil }
         var new = r
-        new.entries = entries.map { e in
+        new.entries = entries.filter { !isLeftover($0) }.map { e in
             let old = r.entries.first { $0.id == e.id && $0.exerciseID == e.exerciseID }
             var x = e
             x.note = old?.note ?? e.note
@@ -319,6 +331,10 @@ struct LiveWorkout: Codable, Equatable {
                 o.type = s.type
                 if o.weightKg != nil, let w = s.weightKg { o.weightKg = w }
                 return o
+            }
+            // Remplacé en cours de route : il reprend aussi les séries faites avant avec l'ancien
+            if let from = swaps[e.id].flatMap({ s in r.entries.first { $0.id == s.origin } }), let like = x.sets.last {
+                while x.sets.count < from.sets.count { x.sets.append(like.copy) }
             }
             return x
         }

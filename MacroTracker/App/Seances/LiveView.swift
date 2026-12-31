@@ -57,6 +57,7 @@ struct LiveView: View {
     /// Heure de fin, figée quand on touche « Terminer ».
     @State private var end: Date?
     @State private var picking: Picking?
+    @State private var swapping: ExerciseEntry?
     @State private var warming: ExerciseEntry?
     @State private var confirmAbandon = false
     @State private var empty = false
@@ -115,6 +116,7 @@ struct LiveView: View {
                 live.change { if case .replace(let old) = p { $0.replace(old, with: new) } else { $0.add(new) } }
             }
         }
+        .sheet(item: $swapping) { ReplaceSheet(entry: $0) }
         .sheet(item: $warming) { WarmupView(entry: $0) }
         .alert("Aucune série cochée", isPresented: $empty) {
             Button("Continuer la séance", role: .cancel) {}
@@ -172,6 +174,12 @@ struct LiveView: View {
                     if e.superset != nil { SupersetPill().padding(.top, 3) }
                 }
                 Spacer(minLength: 8)
+                if !l.isFinished(e) {
+                    RoundButton(symbol: "arrow.triangle.2.circlepath", label: "Remplacer l'exercice", background: Theme.background) {
+                        UIApplication.shared.endEditing()
+                        swapping = e
+                    }
+                }
                 Menu {
                     Button("Voir la fiche", systemImage: "info.circle") { path.append(.exercise(e.exerciseID)) }
                     if tracking(e) == .weightReps, e.workingSets.contains(where: { ($0.weightKg ?? 0) > 0 }) {
@@ -191,7 +199,7 @@ struct LiveView: View {
                     Divider()
                     if i > 0 { Button("Monter", systemImage: "arrow.up") { live.change { $0.move(e.id, by: -1) } } }
                     if i < l.entries.count - 1 { Button("Descendre", systemImage: "arrow.down") { live.change { $0.move(e.id, by: 1) } } }
-                    Button("Remplacer", systemImage: "arrow.triangle.2.circlepath") { picking = .replace(e.id) }
+                    Button("Remplacer", systemImage: "arrow.triangle.2.circlepath") { if l.isFinished(e) { picking = .replace(e.id) } else { swapping = e } }
                     Button("Retirer", systemImage: "trash", role: .destructive) { live.change { $0.removeEntry(e.id) } }
                 } label: {
                     Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
@@ -362,7 +370,7 @@ struct LiveSets: View {
                     .accessibilityLabel("Avant, \(name)").accessibilityValue(short(previous))
                 if tracking.hasWeight { NumberCell(value: bind(s, \.weightKg), label: "Poids, \(name)", placeholder: previous?.weightKg.map(GymText.number), background: cell) }
                 if tracking.hasReps {
-                    NumberCell(value: bind(s, \.reps), label: "Reps, \(name)", decimal: false, placeholder: LiveWorkout.proposedReps(s, previous).map { Format.value($0) }, background: cell)
+                    NumberCell(value: bind(s, \.reps), label: "Reps, \(name)", decimal: false, placeholder: LiveWorkout.proposedReps(s, live.usable(previous, entry.id)).map { Format.value($0) }, background: cell)
                 }
                 if tracking.hasDuration { DurationCell(seconds: bind(s, \.seconds), name: name, background: cell) }
                 if tracking.hasDistance {

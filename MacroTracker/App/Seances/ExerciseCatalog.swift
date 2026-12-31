@@ -34,7 +34,8 @@ final class ExerciseCatalog: ObservableObject {
     }
 
     func download() async {
-        guard all.isEmpty, !loading else { return }
+        // Une liste gardée par une ancienne version ne dit pas quels mouvements se ressemblent : elle est relue une fois
+        guard all.isEmpty || details.values.allSatisfy({ $0.movement == nil }), !loading else { return }
         loading = true
         defer { loading = false }
         do {

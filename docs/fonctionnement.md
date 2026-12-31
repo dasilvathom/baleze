@@ -61,6 +61,8 @@ La liste complète des exercices, avec recherche, filtres et création, s'ouvre 
 
 « Commencer » lance une routine, « Séance libre » une séance vide, « Refaire cette séance » une séance passée. La séance en cours est écrite à chaque changement dans son propre fichier et revient telle quelle si l'app est fermée. Le repos suit l'heure de fin, avec une notification quand l'app n'est pas à l'écran.
 
+Pendant la séance, les flèches de l'exercice en cours proposent jusqu'à quatre remplaçants si la machine est prise : mêmes muscles et même type de mouvement d'après RepDB, jamais un exercice déjà dans la séance, ceux déjà faits d'abord. Tout est calculé sur l'iPhone (`Core/Gym/Replacement.swift`). Le poids vient de la dernière fois, ramené aux reps visées ; après 45 jours, il suit les progrès des autres exercices du même muscle. Un exercice jamais fait reçoit un poids prudent, « à essayer », et sa première série corrige les suivantes. Les séries cochées restent à l'ancien exercice. La routine ne change que si « Mettre à jour la routine » est choisi à la fin. « Faire plus tard » passe à l'exercice suivant ; celui-ci revient après les autres.
+
 Dans Historique, « Bilan du mois » compare un mois au précédent (le mois en cours, jusqu'au même jour) et « Graphiques » montre séances, durée, volume, séries et silhouette par semaine ou par mois. La fiche d'un exercice a sa courbe et ses records.
 
 En fin de séance, quand toutes les séries normales d'un exercice de la routine atteignent le haut de la fourchette, l'app propose la charge suivante. La routine ne change que si la proposition est acceptée. Réglages > Repos et séries permet de l'éteindre.

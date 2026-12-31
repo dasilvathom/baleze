@@ -374,6 +374,55 @@ final class SeancesTests: XCTestCase {
         wait(button("Type de jour : Sèche repos"))
     }
 
+    /// Machine prise : liste courte, séries gardées, poids à essayer corrigé, puis « Faire plus tard ».
+    func testRemplacer() {
+        takeOver()
+        openFolder()
+        reveal(button("Bas du corps, "))
+        button("Bas du corps, ").tap()
+        reveal(app.buttons["Commencer"])
+        app.buttons["Commencer"].tap()
+        wait(app.buttons["Terminer"])
+        app.buttons["Remplacer l'exercice"].tap()
+        wait(app.buttons["Faire plus tard"])
+        app.buttons["Faire plus tard"].tap()
+        wait(app.staticTexts["Presse à cuisses horizontale (machine)"])
+        app.buttons["Cocher la série 1"].tap()
+        refuseNotifications()
+        wait(app.buttons["Passer le repos"])
+        app.buttons["Passer le repos"].tap()
+        capture("40-bouton-remplacer")
+        app.buttons["Remplacer l'exercice"].tap()
+        wait(app.buttons["Chercher un autre exercice"])
+        let choice = app.buttons.matching(NSPredicate(format: "label CONTAINS 'à essayer' AND label CONTAINS 'kg'")).firstMatch
+        wait(choice, 30)
+        sleep(1)
+        capture("41-liste-courte")
+        choice.tap()
+        wait(app.buttons["Cocher la série 1"])
+        XCTAssertTrue(text("1 série sur 14").exists, "la série faite est gardée")
+        capture("42-remplace")
+        let reps = app.textFields["Reps, série 1"], next = app.textFields["Poids, série 2"], before = next.value as? String
+        reps.tap()
+        reps.typeText("20")
+        app.buttons["OK"].tap()
+        app.buttons["Cocher la série 1"].tap()
+        wait(app.buttons["Passer le repos"])
+        XCTAssertNotEqual(next.value as? String, before, "la suite suit la première série")
+        capture("43-poids-corrige")
+
+        // Par la recherche : les deux feuilles se ferment, la série faite reste
+        app.buttons["Remplacer l'exercice"].tap()
+        wait(app.buttons["Chercher un autre exercice"])
+        app.buttons["Chercher un autre exercice"].tap()
+        app.textFields["Chercher un exercice"].tap()
+        app.textFields["Chercher un exercice"].typeText("goblet")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'goblet'")).firstMatch.tap()
+        wait(app.buttons["Terminer"])
+        wait(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'goblet'")).firstMatch)
+        XCTAssertTrue(text("2 séries sur 14").exists)
+    }
+
     func testSeanceLibre() {
         takeOver()
         reveal(app.buttons["Séance libre"])
