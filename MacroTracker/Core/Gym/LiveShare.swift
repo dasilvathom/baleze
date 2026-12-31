@@ -2,7 +2,8 @@ import Foundation
 
 /// Bouton de l'écran verrouillé. Chacun porte la série qu'il montrait : une carte en retard ou un double appui n'agit jamais sur une autre.
 enum LiveAction: Equatable {
-    case check(UUID), shift(UUID, Double), skip(UUID)
+    /// Les reps du bouton touché, ou rien pour une série sans reps.
+    case check(UUID, reps: Int? = nil), shift(UUID, Double), skip(UUID)
 }
 
 #if os(iOS)
@@ -21,6 +22,8 @@ struct LiveShare: ActivityAttributes {
         var restEnd: Date?
         /// Série à faire, si elle peut être cochée sans ouvrir l'app.
         var setID: UUID?
+        /// Un bouton par nombre de reps. Vide : un seul bouton « Série faite ».
+        var reps: [Int]?
         /// Série qui a lancé le repos.
         var restID: UUID?
     }
@@ -40,12 +43,13 @@ struct LiveButtonIntent: LiveActivityIntent {
     @Parameter(title: "Série") var set: String
     /// Secondes en plus ou en moins. 0 : passer le repos. Vide : série faite.
     @Parameter(title: "Repos") var seconds: Double?
+    @Parameter(title: "Reps") var reps: Int?
 
     init() {}
 
     init(_ action: LiveAction) {
         switch action {
-        case .check(let id): set = id.uuidString; seconds = nil
+        case .check(let id, let r): set = id.uuidString; seconds = nil; reps = r
         case .shift(let id, let s): set = id.uuidString; seconds = s
         case .skip(let id): set = id.uuidString; seconds = 0
         }
@@ -53,7 +57,7 @@ struct LiveButtonIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         guard let id = UUID(uuidString: set) else { return .result() }
-        await Self.run?(seconds.map { $0 == 0 ? .skip(id) : .shift(id, $0) } ?? .check(id))
+        await Self.run?(seconds.map { $0 == 0 ? .skip(id) : .shift(id, $0) } ?? .check(id, reps: reps))
         return .result()
     }
 }

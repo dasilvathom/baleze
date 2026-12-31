@@ -37,7 +37,7 @@ Je suis développeur Android. Ce projet me sert aussi à me former au développe
 - **Repas** : journal du jour, raccourcis, objectifs par type de jour, bilan sur 7 jours.
 - **Étiquettes** : une photo suffit pour remplir les valeurs, sans rien envoyer sur internet.
 - **Séances** : routines, supersets, minuteur de repos, historique, records, graphiques et conseil de charge.
-- **Écran verrouillé** : cocher une série et régler le repos sans ouvrir l'app (iOS 17 et plus).
+- **Écran verrouillé** : terminer une série en touchant le nombre de reps, et régler le repos sans ouvrir l'app (iOS 17 et plus).
 - **Objectif Auto** : calories du jour calculées d'après la dépense prévue, les pas et la séance.
 - **Analyse** : un bilan calculé sur l'iPhone et, si on le branche, un avis écrit par Claude.
 

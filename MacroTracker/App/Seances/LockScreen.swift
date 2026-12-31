@@ -32,15 +32,20 @@ enum LockScreen {
     @available(iOS 16.1, *)
     private static func state(_ l: LiveWorkout, _ gym: GymStore?) -> LiveShare.ContentState {
         let e = l.shown, x = e.flatMap { gym?.exercises[$0.exerciseID] }
-        var set = "", setID: UUID?
+        var set = "", setID: UUID?, reps: [Int] = []
         if let e, let i = e.sets.firstIndex(where: { !l.done.contains($0.id) }) {
             // Ce que le bouton noterait, sinon ce qui est prévu
-            let ready = gym.flatMap { l.ready(e.sets[i].id, $0.library) }
+            var ready = gym.flatMap { l.ready(e.sets[i].id, $0.library) }
             if ready != nil { setID = e.sets[i].id }
+            // Les reps se lisent sur les boutons
+            if #available(iOS 17.0, *), ready != nil, let gym {
+                reps = l.repChoices(e.sets[i].id, gym.library)
+                if !reps.isEmpty { ready?.reps = nil }
+            }
             let values = GymText.one(ready ?? e.sets[i], x?.tracking ?? .weightReps)
             set = "Série \(i + 1) sur \(e.sets.count)" + (values == "–" ? "" : " · \(values)")
         }
         let rest = l.rest.flatMap { $0.end > Date() && $0.end > $0.start ? $0 : nil }
-        return .init(exercise: x?.name ?? l.name, set: set, progress: "\(l.doneCount) série\(l.doneCount > 1 ? "s" : "") sur \(l.setCount)", restStart: rest?.start, restEnd: rest?.end, setID: setID, restID: rest?.setID)
+        return .init(exercise: x?.name ?? l.name, set: set, progress: "\(l.doneCount) série\(l.doneCount > 1 ? "s" : "") sur \(l.setCount)", restStart: rest?.start, restEnd: rest?.end, setID: setID, reps: reps, restID: rest?.setID)
     }
 }

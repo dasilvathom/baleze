@@ -82,7 +82,7 @@ private struct Serie: View {
     }
 }
 
-/// Série faite, ou réglage du repos. À partir d'iOS 17.
+/// Reps de la série faite, ou réglage du repos. À partir d'iOS 17.
 private struct Boutons: View {
     let state: LiveShare.ContentState
     let isOver: Bool
@@ -96,6 +96,12 @@ private struct Boutons: View {
                     bouton("−15", "15 secondes en moins", .shift(id, -15))
                     bouton("+15", "15 secondes en plus", .shift(id, 15))
                     bouton("Passer", "Passer le repos", .skip(id))
+                }
+            } else if let id = state.setID, let reps = state.reps, !reps.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(reps, id: \.self) { n in
+                        bouton("\(n) rep\(n > 1 ? "s" : "")", "Série faite, \(n) rep\(n > 1 ? "s" : "")", .check(id, reps: n), Couleur.orange, Couleur.fond)
+                    }
                 }
             } else if let id = state.setID {
                 bouton("Série faite", "Série faite", .check(id), Couleur.orange, Couleur.fond)

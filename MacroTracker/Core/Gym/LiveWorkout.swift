@@ -122,6 +122,14 @@ struct LiveWorkout: Codable, Equatable {
         previous?.reps ?? s.repMax.map(Double.init) ?? s.repMin.map(Double.init)
     }
 
+    /// Reps à choisir sur l'écran verrouillé : bas, milieu et haut de la fourchette (8 à 12 : 8, 10, 12).
+    /// Sans fourchette : le nombre prévu ou celui de la dernière fois, et 2 de moins ou de plus.
+    static func repChoices(_ s: LoggedSet, _ previous: LoggedSet?) -> [Int] {
+        if let a = s.repMin, let b = s.repMax, a > 0, a < b { return b - a == 1 ? [a, b] : [a, (a + b) / 2, b] }
+        guard let n = s.reps ?? (s.repMin ?? s.repMax).map(Double.init) ?? previous?.reps, n > 0 else { return [] }
+        return [Int(n) - 2, Int(n), Int(n) + 2].filter { $0 > 0 }
+    }
+
     // MARK: Séries
 
     private func place(_ setID: UUID) -> (Int, Int)? {
@@ -131,11 +139,11 @@ struct LiveWorkout: Codable, Equatable {
 
     /// Coche une série, lance le repos et passe à la suite. Faux s'il manque les reps ou la durée.
     @discardableResult
-    mutating func check(_ setID: UUID, tracking t: Tracking, previous: LoggedSet? = nil, now: Date = Date()) -> Bool {
+    mutating func check(_ setID: UUID, tracking t: Tracking, previous: LoggedSet? = nil, reps: Int? = nil, now: Date = Date()) -> Bool {
         guard let (i, j) = place(setID), !done.contains(setID) else { return false }
         if timer?.setID == setID { stopTimer(now: now) }
         var s = entries[i].sets[j]
-        if t.hasReps, s.reps == nil { s.reps = Self.proposedReps(s, previous) }
+        if t.hasReps { s.reps = reps.map(Double.init) ?? s.reps ?? Self.proposedReps(s, previous) }
         if t.hasWeight, s.weightKg == nil { s.weightKg = previous?.weightKg }
         let enough: Bool
         switch t {
@@ -483,12 +491,22 @@ extension LiveWorkout {
 // MARK: Écran verrouillé
 
 extension LiveWorkout {
-    /// Coche une série avec ce que l'écran de séance proposerait.
+    /// Coche une série avec les reps choisies, sinon avec ce que l'écran de séance proposerait.
     @discardableResult
-    mutating func check(_ setID: UUID, _ library: GymLibrary, now: Date = Date()) -> Bool {
-        guard let e = entries.first(where: { $0.sets.contains { $0.id == setID } }), let s = e.sets.first(where: { $0.id == setID }) else { return false }
-        return check(setID, tracking: library.exercise(e.exerciseID)?.tracking ?? .weightReps,
-                     previous: Self.previous(s, in: e.sets, last: library.lastTime(e.exerciseID, routineID: routineID)), now: now)
+    mutating func check(_ setID: UUID, _ library: GymLibrary, reps: Int? = nil, now: Date = Date()) -> Bool {
+        guard let (_, tracking, previous) = context(setID, library) else { return false }
+        return check(setID, tracking: tracking, previous: previous, reps: reps, now: now)
+    }
+
+    /// Reps proposées en boutons pour cette série. Vide si l'exercice ne se compte pas en reps.
+    func repChoices(_ setID: UUID, _ library: GymLibrary) -> [Int] {
+        guard let (s, tracking, previous) = context(setID, library), tracking.hasReps else { return [] }
+        return Self.repChoices(s, previous)
+    }
+
+    private func context(_ setID: UUID, _ library: GymLibrary) -> (LoggedSet, Tracking, LoggedSet?)? {
+        guard let e = entries.first(where: { $0.sets.contains { $0.id == setID } }), let s = e.sets.first(where: { $0.id == setID }) else { return nil }
+        return (s, library.exercise(e.exerciseID)?.tracking ?? .weightReps, Self.previous(s, in: e.sets, last: library.lastTime(e.exerciseID, routineID: routineID)))
     }
 
     /// Série telle qu'elle serait notée. nil s'il manque une valeur : il faut alors ouvrir l'app.
@@ -500,7 +518,7 @@ extension LiveWorkout {
     mutating func apply(_ action: LiveAction, _ library: GymLibrary, now: Date = Date()) {
         clearRest(now: now)
         switch action {
-        case .check(let id): check(id, library, now: now)
+        case .check(let id, let reps): check(id, library, reps: reps, now: now)
         case .shift(let id, let seconds): if rest?.setID == id { moveRest(by: seconds, now: now) }
         case .skip(let id): if rest?.setID == id { rest = nil }
         }

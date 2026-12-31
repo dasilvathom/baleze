@@ -316,6 +316,36 @@ final class LiveTests: XCTestCase {
         XCTAssertEqual(live, before, "rien n'est inventé")
     }
 
+    func testRepsChoisiesSurLEcranVerrouille() {
+        func choices(_ a: Int?, _ b: Int?, _ reps: Double? = nil, last: Double? = nil) -> [Int] {
+            LiveWorkout.repChoices(LoggedSet(reps: reps, repMin: a, repMax: b), last.map { set(50, $0) })
+        }
+        XCTAssertEqual(choices(8, 12, last: 11), [8, 10, 12])
+        XCTAssertEqual(choices(10, 15), [10, 12, 15])
+        XCTAssertEqual(choices(8, 10), [8, 9, 10])
+        XCTAssertEqual(choices(8, 9), [8, 9], "trop étroite pour trois")
+        XCTAssertEqual(choices(10, 10), [8, 10, 12])
+        XCTAssertEqual(choices(5, nil), [3, 5, 7])
+        XCTAssertEqual(choices(nil, nil, last: 2), [2, 4], "jamais zéro")
+        XCTAssertEqual(choices(nil, nil), [])
+
+        var l = library()
+        l.exercises.append(Exercise(id: "d", name: "Planche", muscle: .abdominals, tracking: .duration))
+        var live = LiveWorkout(routine: l.routines[0], library: l, now: t0)
+        let ids = live.entries[0].sets.map(\.id)
+        XCTAssertEqual(live.repChoices(ids[0], l), [8, 10, 12])
+        live.apply(.check(ids[1], reps: 8), l, now: at(1))
+        XCTAssertEqual(live.entries[0].sets[1].reps, 8, "le bouton touché, pas les 12 reps de la dernière fois")
+        XCTAssertEqual(live.entries[0].sets[1].weightKg, 130)
+        XCTAssertEqual(live.rest?.setID, ids[1])
+        // Double appui sur un autre nombre : la série notée ne change pas
+        live.apply(.check(ids[1], reps: 12), l, now: at(1.1))
+        XCTAssertEqual(live.entries[0].sets[1].reps, 8)
+        let plank = ExerciseEntry(exerciseID: "d", sets: [LoggedSet(seconds: 45)])
+        live.add(plank)
+        XCTAssertEqual(live.repChoices(plank.sets[0].id, l), [])
+    }
+
     func testReposDepuisLEcranVerrouille() {
         let l = library()
         var live = LiveWorkout(routine: l.routines[0], library: l, now: t0)
